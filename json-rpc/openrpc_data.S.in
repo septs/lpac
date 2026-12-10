@@ -1,0 +1,37 @@
+#if defined(__APPLE__)
+.section __DATA,__openrpc,regular,no_dead_strip
+.globl _lpac_openrpc_server_document_start
+_lpac_openrpc_server_document_start:
+.incbin "@LPAC_OPENRPC_SERVER_SCHEMA@"
+.byte 0
+.globl _lpac_openrpc_client_document_start
+_lpac_openrpc_client_document_start:
+.incbin "@LPAC_OPENRPC_CLIENT_SCHEMA@"
+.byte 0
+#elif defined(__wasm__)
+.section .rodata.openrpc,"",@
+.globl lpac_openrpc_server_document_start
+lpac_openrpc_server_document_start:
+.incbin "@LPAC_OPENRPC_SERVER_SCHEMA@"
+.byte 0
+.size lpac_openrpc_server_document_start, .-lpac_openrpc_server_document_start
+.globl lpac_openrpc_client_document_start
+lpac_openrpc_client_document_start:
+.incbin "@LPAC_OPENRPC_CLIENT_SCHEMA@"
+.byte 0
+.size lpac_openrpc_client_document_start, .-lpac_openrpc_client_document_start
+#else
+.section .data.openrpc,"a",@progbits
+.globl lpac_openrpc_server_document_start
+.type lpac_openrpc_server_document_start, @object
+lpac_openrpc_server_document_start:
+.incbin "@LPAC_OPENRPC_SERVER_SCHEMA@"
+.byte 0
+.size lpac_openrpc_server_document_start, .-lpac_openrpc_server_document_start
+.globl lpac_openrpc_client_document_start
+.type lpac_openrpc_client_document_start, @object
+lpac_openrpc_client_document_start:
+.incbin "@LPAC_OPENRPC_CLIENT_SCHEMA@"
+.byte 0
+.size lpac_openrpc_client_document_start, .-lpac_openrpc_client_document_start
+#endif

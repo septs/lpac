@@ -49,7 +49,9 @@ static int es9p_trans_ex(struct euicc_ctx *ctx, const char *url, const char *url
     strcat(full_url, url);
     strcat(full_url, url_postfix);
 
+#ifndef __EMSCRIPTEN__
     euicc_http_request_print(ctx->http.log_fp, full_url, str_tx);
+#endif
 
     if (ctx->http.interface->transmit(ctx, full_url, &rcode_mearged, &rbuf, &rlen, (const uint8_t *)str_tx,
                                       strlen(str_tx), lpa_header)
@@ -57,7 +59,9 @@ static int es9p_trans_ex(struct euicc_ctx *ctx, const char *url, const char *url
         goto err;
     }
 
+#ifndef __EMSCRIPTEN__
     euicc_http_response_print(ctx->http.log_fp, rcode_mearged, (char *)rbuf);
+#endif
 
     free(full_url);
     full_url = NULL;

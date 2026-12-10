@@ -1,0 +1,147 @@
+{
+  "$schema": "https://meta.open-rpc.org",
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "LPAc JSON-RPC Client API",
+    "version": "",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://spdx.org/licenses/AGPL-3.0-only.html"
+    },
+    "contact": {
+      "name": "LPAC",
+      "url": "https://github.com/estkme-group/lpac"
+    }
+  },
+  "externalDocs": {
+    "url": "https://github.com/estkme-group/lpac/tree/HEAD/docs/RPC-INTEGRATION.md",
+    "description": "LPAc JSON-RPC integration"
+  },
+  "methods": [],
+  "components": {
+    "contentDescriptors": {
+      "Result": {
+        "name": "Result",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "AppletID": {
+        "name": "Applet ID",
+        "schema": {
+          "type": "string",
+          "description": "The applet id is hexadecimal string, which is used to identify the applet"
+        }
+      },
+      "Channel": {
+        "name": "Channel",
+        "schema": {
+          "type": "integer",
+          "description": "The channel is integer, which is used to identify the channel; if it is -1 then logical channel open failed",
+          "minimum": -1,
+          "maximum": 20
+        }
+      },
+      "HexadecimalEncoded": {
+        "name": "Hexadecimal-encoded",
+        "schema": {
+          "type": "string",
+          "description": "The byte-array in hexadecimal-encoded."
+        }
+      },
+      "HTTPRequest": {
+        "name": "HTTP Request",
+        "schema": {
+          "$ref": "#/components/schemas/HTTPRequest"
+        }
+      },
+      "HTTPResponse": {
+        "name": "HTTP Response",
+        "schema": {
+          "$ref": "#/components/schemas/HTTPResponse"
+        }
+      },
+      "LoadBPPProgressEvent": {
+        "name": "Load bound profile package progress event",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "loaded": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "loaded",
+            "total"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "tags": {
+      "http": {
+        "name": "HTTP",
+        "description": "HTTP interface, used for communication over HTTP"
+      },
+      "apdu": {
+        "name": "APDU",
+        "description": "APDU interface, used for communication over APDU"
+      },
+      "event": {
+        "name": "Event",
+        "description": "Notify that data has changed"
+      }
+    },
+    "schemas": {
+      "HTTPRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "method": {
+            "const": "POST"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "string",
+            "description": "The request body, in hexadecimal format"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "HTTPResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status code"
+          },
+          "body": {
+            "type": "string",
+            "description": "The response body, in hexadecimal format"
+          }
+        },
+        "required": [
+          "status",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

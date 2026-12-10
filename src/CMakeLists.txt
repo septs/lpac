@@ -3,6 +3,9 @@ target_link_libraries(lpac-lib PRIVATE cjson-ext euicc lpac-utils euicc-driver-l
 target_sources(
     lpac-lib
     PRIVATE
+        applet/rpc.c
+        applet/rpc/serve.c
+        applet/rpc/discover.c
         applet/chip/defaultsmdp.c
         applet/chip/info.c
         applet/chip/purge.c
@@ -27,6 +30,7 @@ target_sources(
         jprint.c
         lpac.c
 )
+target_include_directories(lpac-lib PRIVATE ${CMAKE_SOURCE_DIR}/json-rpc)
 target_sources(
     lpac-lib
     PUBLIC
@@ -51,6 +55,7 @@ target_sources(
 
 add_executable(lpac lpac.rc)
 target_link_libraries(lpac PRIVATE lpac-lib)
+target_link_libraries(lpac PRIVATE lpac-rpc-runtime)
 target_sources(
     lpac
     PRIVATE

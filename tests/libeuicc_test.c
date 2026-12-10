@@ -3,8 +3,10 @@
 #include <euicc/base64.h>
 #include <euicc/euicc.private.h>
 #include <euicc/hexutil.h>
+#include <euicc/interface.private.h>
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 Test(libeuicc, hex_decode_rejects_invalid_input) {
@@ -53,4 +55,83 @@ Test(libeuicc, gsmbcd_padding_to_zero_writes_no_padding) {
     cr_assert_arr_eq(imei, expected, sizeof(expected));
     cr_assert_eq(imei[8], 0xA5);
     cr_assert_eq(imei[9], 0xA5);
+}
+
+struct mock_apdu_state {
+    unsigned calls;
+    unsigned fail_on_call;
+};
+
+struct progress_state {
+    unsigned calls;
+    unsigned completed_bytes;
+};
+
+static int mock_apdu_transmit(struct euicc_ctx *ctx, uint8_t **rx, uint32_t *rx_len, const uint8_t *tx,
+                              uint32_t tx_len) {
+    struct mock_apdu_state *state = ctx->userdata;
+    (void)tx;
+    (void)tx_len;
+
+    state->calls++;
+    *rx = malloc(2);
+    if (*rx == NULL)
+        return -1;
+
+    (*rx)[0] = state->calls == state->fail_on_call ? 0x6A : 0x90;
+    (*rx)[1] = 0x00;
+    *rx_len = 2;
+    return 0;
+}
+
+static int accept_apdu_response(struct apdu_response *response, void *userdata) {
+    (void)response;
+    (void)userdata;
+    return 0;
+}
+
+static void record_progress(unsigned bytes_sent, void *userdata) {
+    struct progress_state *state = userdata;
+    state->calls++;
+    state->completed_bytes += bytes_sent;
+}
+
+static const struct euicc_apdu_interface mock_apdu_interface = {
+    .transmit = mock_apdu_transmit,
+};
+
+Test(libeuicc, es10x_progress_counts_only_successfully_transmitted_chunks) {
+    const uint8_t request[] = {1, 2, 3, 4, 5};
+    struct mock_apdu_state apdu_state = {.fail_on_call = 2};
+    struct progress_state progress = {0};
+    struct euicc_ctx ctx = {
+        .es10x_mss = 2,
+        .apdu = {.interface = &mock_apdu_interface},
+        .userdata = &apdu_state,
+    };
+
+    cr_assert_lt(es10x_command_iter_with_progress(&ctx, request, sizeof(request), accept_apdu_response, NULL,
+                                                  record_progress, &progress),
+                 0);
+    cr_assert_eq(apdu_state.calls, 2);
+    cr_assert_eq(progress.calls, 1);
+    cr_assert_eq(progress.completed_bytes, 2);
+}
+
+Test(libeuicc, es10x_progress_counts_all_successful_chunks) {
+    const uint8_t request[] = {1, 2, 3, 4, 5};
+    struct mock_apdu_state apdu_state = {0};
+    struct progress_state progress = {0};
+    struct euicc_ctx ctx = {
+        .es10x_mss = 2,
+        .apdu = {.interface = &mock_apdu_interface},
+        .userdata = &apdu_state,
+    };
+
+    cr_assert_eq(es10x_command_iter_with_progress(&ctx, request, sizeof(request), accept_apdu_response, NULL,
+                                                  record_progress, &progress),
+                 0);
+    cr_assert_eq(apdu_state.calls, 3);
+    cr_assert_eq(progress.calls, 3);
+    cr_assert_eq(progress.completed_bytes, sizeof(request));
 }

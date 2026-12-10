@@ -162,9 +162,25 @@ exit:
     return fret;
 }
 
+struct es10b_load_progress_context {
+    uint32_t loaded;
+    uint32_t total;
+    es10b_load_bound_profile_package_progress_callback callback;
+    void *userdata;
+};
+
+static void es10b_load_bound_profile_package_progress(const uint32_t bytes_sent, void *userdata) {
+    struct es10b_load_progress_context *progress = userdata;
+
+    progress->loaded += bytes_sent;
+    if (progress->callback)
+        progress->callback(progress->loaded, progress->total, progress->userdata);
+}
+
 static int es10b_load_bound_profile_package_tx(struct euicc_ctx *ctx,
                                                struct es10b_load_bound_profile_package_result *result,
-                                               const uint8_t *reqbuf, int reqbuf_len) {
+                                               const uint8_t *reqbuf, const int reqbuf_len,
+                                               struct es10b_load_progress_context *progress) {
     int fret = 0;
     uint8_t *respbuf = NULL;
     unsigned resplen;
@@ -174,7 +190,9 @@ static int es10b_load_bound_profile_package_tx(struct euicc_ctx *ctx,
     result->errorReason = ES10B_ERROR_REASON_UNDEFINED;
     result->iccid = NULL;
 
-    if (es10x_command(ctx, &respbuf, &resplen, reqbuf, reqbuf_len) < 0) {
+    if (es10x_command_with_progress(ctx, &respbuf, &resplen, reqbuf, reqbuf_len,
+                                    es10b_load_bound_profile_package_progress, progress)
+        < 0) {
         goto err;
     }
 
@@ -298,8 +316,9 @@ exit:
     return fret;
 }
 
-int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result,
-                                       const char *b64_BoundProfilePackage) {
+int es10b_load_bound_profile_package_r_with_progress(
+    struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result, const char *b64_BoundProfilePackage,
+    const es10b_load_bound_profile_package_progress_callback progress_callback, void *progress_userdata) {
     int fret = 0;
 
     uint8_t *bpp = NULL;
@@ -309,6 +328,10 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     int reqbuf_len;
 
     struct euicc_derutil_node tmpnode, tmpchildnode, n_BoundProfilePackage;
+    struct es10b_load_progress_context progress = {
+        .callback = progress_callback,
+        .userdata = progress_userdata,
+    };
 
     bpp = malloc(euicc_base64_decode_len(b64_BoundProfilePackage));
     if (!bpp) {
@@ -322,6 +345,10 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         goto err;
     }
 
+    progress.total = n_BoundProfilePackage.self.length;
+    if (progress.callback)
+        progress.callback(progress.loaded, progress.total, progress.userdata);
+
     if (euicc_derutil_unpack_find_tag(&tmpnode, 0xBF23, n_BoundProfilePackage.value, n_BoundProfilePackage.length)
         < 0) {
         goto err;
@@ -330,7 +357,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = n_BoundProfilePackage.self.ptr;
     reqbuf_len = tmpnode.self.ptr - n_BoundProfilePackage.self.ptr + tmpnode.self.length;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -341,7 +368,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.self.length;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -352,7 +379,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.value - tmpnode.self.ptr;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -363,7 +390,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpchildnode.self.ptr;
         reqbuf_len = tmpchildnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -372,7 +399,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpnode.self.ptr;
         reqbuf_len = tmpnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -384,7 +411,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.value - tmpnode.self.ptr;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -395,7 +422,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpchildnode.self.ptr;
         reqbuf_len = tmpchildnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -408,6 +435,12 @@ exit:
     free(bpp);
     bpp = NULL;
     return fret;
+}
+
+inline int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx,
+                                              struct es10b_load_bound_profile_package_result *result,
+                                              const char *b64_BoundProfilePackage) {
+    return es10b_load_bound_profile_package_r_with_progress(ctx, result, b64_BoundProfilePackage, NULL, NULL);
 }
 
 int es10b_get_euicc_challenge_r(struct euicc_ctx *ctx, char **b64_euiccChallenge) {
@@ -813,14 +846,17 @@ int es10b_prepare_download(struct euicc_ctx *ctx, const char *confirmationCode) 
     return fret;
 }
 
-int es10b_load_bound_profile_package(struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result) {
+int es10b_load_bound_profile_package_with_progress(
+    struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result,
+    const es10b_load_bound_profile_package_progress_callback progress_callback, void *progress_userdata) {
     int fret;
 
     if (ctx->http._internal.b64_bound_profile_package == NULL) {
         return -1;
     }
 
-    fret = es10b_load_bound_profile_package_r(ctx, result, ctx->http._internal.b64_bound_profile_package);
+    fret = es10b_load_bound_profile_package_r_with_progress(ctx, result, ctx->http._internal.b64_bound_profile_package,
+                                                            progress_callback, progress_userdata);
     if (fret < 0) {
         return fret;
     }
@@ -829,6 +865,11 @@ int es10b_load_bound_profile_package(struct euicc_ctx *ctx, struct es10b_load_bo
     ctx->http._internal.b64_bound_profile_package = NULL;
 
     return fret;
+}
+
+inline int es10b_load_bound_profile_package(struct euicc_ctx *ctx,
+                                            struct es10b_load_bound_profile_package_result *result) {
+    return es10b_load_bound_profile_package_with_progress(ctx, result, NULL, NULL);
 }
 
 int es10b_get_euicc_challenge_and_info(struct euicc_ctx *ctx) {

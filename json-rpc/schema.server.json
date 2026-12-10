@@ -1,0 +1,659 @@
+{
+  "$schema": "https://meta.open-rpc.org",
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "LPAc JSON-RPC Server API",
+    "version": "",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://spdx.org/licenses/AGPL-3.0-only.html"
+    },
+    "contact": {
+      "name": "LPAc",
+      "url": "https://github.com/estkme-group/lpac"
+    }
+  },
+  "externalDocs": {
+    "url": "https://github.com/estkme-group/lpac/tree/HEAD/docs/RPC-INTEGRATION.md",
+    "description": "LPAc JSON-RPC integration"
+  },
+  "methods": [],
+  "components": {
+    "contentDescriptors": {
+      "string": {
+        "name": "Generic string",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "RefreshFlag": {
+        "name": "Refresh flag",
+        "description": "Following an enable/disable profile, the card notifies the modem that a refresh is REQUIRED.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "ProfileList": {
+        "name": "List of eUICC Profile",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Profile"
+          }
+        }
+      },
+      "ProfileMetadata": {
+        "name": "Prepare download eSIM profile metadata",
+        "schema": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/Profile"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "confirmation_code_required": {
+                  "type": "boolean",
+                  "description": "Indicate whether the confirmation code is MANDATORY from smdpSigned2 response"
+                },
+                "access_rules": {
+                  "$ref": "#/components/schemas/AccessRuleList",
+                  "description": "Android's extension, AR-DO in profile metadata"
+                }
+              },
+              "required": [
+                "confirmation_code_required"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "EID": {
+        "name": "eUICC Identifier",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "MaximumSegmentSize": {
+        "name": "Maximum Segment Size",
+        "schema": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 253
+        }
+      },
+      "SequenceNumber": {
+        "name": "Notification Sequence Number",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "ServerAddress": {
+        "name": "Server address",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "CancelSessionReason": {
+        "name": "Cancel Session Reason",
+        "schema": {
+          "enum": [
+            "end_user_rejection",
+            "postponed",
+            "timeout",
+            "ppr_not_allowed",
+            "metadata_mismatch",
+            "load_bpp_execution_error"
+          ]
+        }
+      },
+      "EuiccConfiguredAddresses": {
+        "name": "eUICC Configured Addresses",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "default_dp_address": {
+              "type": "string"
+            },
+            "root_ds_address": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "default_dp_address",
+            "root_ds_address"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "EuiccInfo2": {
+        "name": "eUICC Information (2)",
+        "schema": {
+          "$ref": "#/components/schemas/EuiccInfo2"
+        }
+      },
+      "ConfirmationCode": {
+        "name": "Confirmation Code",
+        "description": "Confirmation Code for profile download, as required by the server",
+        "schema": {
+          "type": "string",
+          "description": "The format is typically a sequence of 4 to 8 digits"
+        }
+      },
+      "LoadBPPResult": {
+        "name": "Load BPP Result",
+        "description": "Result of loading the bounding profile package",
+        "schema": {
+          "$ref": "#/components/schemas/LoadBPPResult"
+        }
+      },
+      "NotificationList": {
+        "name": "List of Notification",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Notification"
+          }
+        }
+      },
+      "PendingNotification": {
+        "name": "Pending Notification",
+        "schema": {
+          "$ref": "#/components/schemas/PendingNotification"
+        }
+      },
+      "RATList": {
+        "name": "List of RAT",
+        "description": "List of Rule Authorization Table",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuleAuthorizationTable"
+          }
+        }
+      },
+      "DiscoveredAddresses": {
+        "name": "List of discovered server address",
+        "schema": {
+          "$ref": "#/components/schemas/StringList"
+        }
+      },
+      "DriverList": {
+        "name": "List of driver name",
+        "schema": {
+          "$ref": "#/components/schemas/StringList"
+        }
+      },
+      "Specification": {
+        "name": "OpenRPC Schema",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "SpecificationType": {
+        "name": "Specification Type",
+        "schema": {
+          "enum": [
+            "client",
+            "server"
+          ]
+        }
+      },
+      "HTTPStatus": {
+        "name": "HTTP Status",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "subject_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "subject_identifier": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "tags": {
+      "browse": {
+        "name": "Browse",
+        "description": "(BREAD) View or list multiple records."
+      },
+      "read": {
+        "name": "Read",
+        "description": "(BREAD) View a single detailed record."
+      },
+      "edit": {
+        "name": "Edit",
+        "description": "(BREAD) Update an existing record."
+      },
+      "add": {
+        "name": "Add",
+        "description": "(BREAD) Create a new record."
+      },
+      "delete": {
+        "name": "Delete",
+        "description": "(BREAD) Remove a record."
+      },
+      "builtin": {
+        "name": "Built-in",
+        "description": "Built-in functions."
+      },
+      "driver": {
+        "name": "driver",
+        "description": "Driver functions."
+      },
+      "es10a": {
+        "name": "ES10a"
+      },
+      "es10b": {
+        "name": "ES10b"
+      },
+      "es10c": {
+        "name": "ES10c"
+      },
+      "es11": {
+        "name": "ES11"
+      },
+      "es9p": {
+        "name": "ES9+"
+      },
+      "euicc": {
+        "name": "eUICC"
+      }
+    },
+    "schemas": {
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "iccid": {
+            "type": "string"
+          },
+          "isdp_aid": {
+            "type": "string"
+          },
+          "profile_state": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "enabled"
+            ]
+          },
+          "profile_nickname": {
+            "type": "string"
+          },
+          "service_provider_name": {
+            "type": "string"
+          },
+          "profile_name": {
+            "type": "string"
+          },
+          "icon_type": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "png"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "profile_class": {
+            "type": "string",
+            "enum": [
+              "test",
+              "provisioning",
+              "operational"
+            ]
+          }
+        },
+        "required": [
+          "iccid",
+          "isdp_aid",
+          "profile_state",
+          "profile_nickname",
+          "service_provider_name",
+          "profile_name",
+          "icon_type",
+          "icon",
+          "profile_class"
+        ],
+        "additionalProperties": false
+      },
+      "EuiccInfo2": {
+        "type": "object",
+        "properties": {
+          "profile_version": {
+            "type": "string"
+          },
+          "svn": {
+            "type": "string"
+          },
+          "euicc_firmware_version": {
+            "type": "string"
+          },
+          "ext_card_resource": {
+            "type": "object",
+            "properties": {
+              "installed_application": {
+                "type": "integer"
+              },
+              "free_nvram": {
+                "type": "integer"
+              },
+              "free_ram": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "installed_application",
+              "free_nvram",
+              "free_ram"
+            ],
+            "additionalProperties": false
+          },
+          "uicc_capability": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "contactlessSupport",
+                "usimSupport",
+                "isimSupport",
+                "csimSupport",
+                "akaMilenage",
+                "akaCave",
+                "akaTuak128",
+                "akaTuak256",
+                "rfu1",
+                "rfu2",
+                "gbaAuthenUsim",
+                "gbaAuthenISim",
+                "mbmsAuthenUsim",
+                "eapClient",
+                "javacard",
+                "multos",
+                "multipleUsimSupport",
+                "multipleIsimSupport",
+                "multipleCsimSupport",
+                "berTlvFileSupport",
+                "dfLinkSupport",
+                "catTp",
+                "getIdentity",
+                "profile-a-x25519",
+                "profile-b-p256",
+                "suciCalculatorApi"
+              ]
+            }
+          },
+          "ts102241_version": {
+            "type": "string"
+          },
+          "global_platform_version": {
+            "type": "string"
+          },
+          "rsp_capability": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "additionalProfile",
+                "crlSupport",
+                "rpmSupport",
+                "testProfileSupport",
+                "deviceInfoExtensibilitySupport"
+              ]
+            }
+          },
+          "euicc_ci_public_key_id_list_for_verification": {
+            "$ref": "#/components/schemas/StringList"
+          },
+          "euicc_ci_public_key_id_list_for_signing": {
+            "$ref": "#/components/schemas/StringList"
+          },
+          "euicc_category": {
+            "enum": [
+              "basicEuicc",
+              "mediumEuicc",
+              "contactlessEuicc",
+              "other"
+            ]
+          },
+          "forbidden_profile_policy_rules": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pprUpdateControl",
+                "ppr1",
+                "ppr2",
+                "ppr3"
+              ]
+            }
+          },
+          "protected_profile_version": {
+            "type": "string"
+          },
+          "sas_accreditation_number": {
+            "type": "string"
+          },
+          "certification_data_object": {
+            "type": "object",
+            "properties": {
+              "platform_label": {
+                "type": "string"
+              },
+              "discovery_base_url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "platform_label",
+              "discovery_base_url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "profile_version",
+          "svn",
+          "euicc_firmware_version",
+          "ext_card_resource",
+          "uicc_capability",
+          "ts102241_version",
+          "global_platform_version",
+          "rsp_capability",
+          "euicc_ci_public_key_id_list_for_verification",
+          "euicc_ci_public_key_id_list_for_signing",
+          "euicc_category",
+          "forbidden_profile_policy_rules",
+          "protected_profile_version",
+          "sas_accreditation_number",
+          "certification_data_object"
+        ],
+        "additionalProperties": false
+      },
+      "AccessRuleList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AccessRule"
+        }
+      },
+      "AccessRule": {
+        "type": "object",
+        "properties": {
+          "certificate_hash": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate_hash",
+          "package_name"
+        ],
+        "additionalProperties": false
+      },
+      "LoadBPPResult": {
+        "type": "object",
+        "properties": {
+          "sequence_number": {
+            "type": "number"
+          },
+          "iccid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_reason": {
+            "enum": [
+              "invalid_signature",
+              "invalid_transaction_id",
+              "unsupported_crt_values",
+              "unsupported_remote_operation_type",
+              "unsupported_profile_class",
+              "scp03t_structure_error",
+              "scp03t_security_error",
+              "install_failed_due_to_iccid_already_exists_on_euicc",
+              "install_failed_due_to_insufficient_memory_for_profile",
+              "install_failed_due_to_interruption",
+              "install_failed_due_to_pe_processing_error",
+              "install_failed_due_to_data_mismatch",
+              "test_profile_install_failed_due_to_invalid_naa_key",
+              "ppr_not_allowed",
+              "install_failed_due_to_unknown_error",
+              "unknown"
+            ]
+          },
+          "bpp_command_id": {
+            "enum": [
+              "initialise_secure_channel",
+              "configure_isdp",
+              "store_metadata",
+              "store_metadata2",
+              "replace_session_keys",
+              "load_profile_elements",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "sequence_number",
+          "iccid"
+        ],
+        "additionalProperties": false
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "sequence_number": {
+            "type": "number"
+          },
+          "iccid": {
+            "type": "string"
+          },
+          "profile_management_operation": {
+            "enum": [
+              "install",
+              "enable",
+              "disable",
+              "delete",
+              "unknown"
+            ]
+          },
+          "notification_address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_number",
+          "iccid",
+          "profile_management_operation",
+          "notification_address"
+        ],
+        "additionalProperties": false
+      },
+      "PendingNotification": {
+        "type": "object",
+        "properties": {
+          "sequence_number": {
+            "type": "number"
+          },
+          "notification_address": {
+            "type": "string"
+          },
+          "pending_notification": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_number",
+          "notification_address",
+          "pending_notification"
+        ],
+        "additionalProperties": false
+      },
+      "RuleAuthorizationTable": {
+        "type": "object",
+        "properties": {
+          "ppr_ids": {
+            "$ref": "#/components/schemas/StringList"
+          },
+          "allowed_operators": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plmn": {
+                  "type": "string"
+                },
+                "gid1": {
+                  "type": "string"
+                },
+                "gid2": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plmn",
+                "gid1",
+                "gid2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ppr_flags": {
+            "$ref": "#/components/schemas/StringList"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StringList": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

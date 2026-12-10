@@ -1,14 +1,14 @@
 option(LIBEUICC_REDUCED_STDLIB_CALL "Reduce standard library calling" OFF)
 
-if(LPAC_DYNAMIC_LIBEUICC)
+if (LPAC_DYNAMIC_LIBEUICC AND NOT EMSCRIPTEN)
     add_library(euicc SHARED)
-else()
+else ()
     add_library(euicc STATIC)
-endif()
+endif ()
 target_link_libraries(euicc PRIVATE ${CJSON_LIBRARY} cjson-ext)
 target_sources(
-    euicc
-    PRIVATE
+        euicc
+        PRIVATE
         base64.c
         derutil.c
         es8p.c
@@ -21,43 +21,47 @@ target_sources(
         euicc.c
         hexutil.c
         interface.c
-        logger.c
         sha256.c
         tostr.c
 )
+
+if (NOT EMSCRIPTEN)
+    target_sources(euicc PRIVATE logger.c)
+endif ()
+
 add_library(euicc-internal INTERFACE)
 target_sources(
-    euicc-internal
-    INTERFACE
+        euicc-internal
+        INTERFACE
         FILE_SET private_headers
         TYPE HEADERS
         BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/..
         FILES
-            euicc.private.h
-            interface.private.h
+        euicc.private.h
+        interface.private.h
 )
 target_sources(
-    euicc
-    PUBLIC
+        euicc
+        PUBLIC
         FILE_SET public_headers
         TYPE HEADERS
         BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/..
         FILES
-            base64.h
-            es8p.h
-            es9p_errors.h
-            es10b.h
-            es10c_ex.h
-            interface.h
-            logger.h
-            tostr.h
-            derutil.h
-            es9p.h
-            es10a.h
-            es10c.h
-            euicc.h
-            hexutil.h
-            sha256.h
+        base64.h
+        es8p.h
+        es9p_errors.h
+        es10b.h
+        es10c_ex.h
+        interface.h
+        logger.h
+        tostr.h
+        derutil.h
+        es9p.h
+        es10a.h
+        es10c.h
+        euicc.h
+        hexutil.h
+        sha256.h
 
 )
 
@@ -68,11 +72,11 @@ set_target_properties(euicc PROPERTIES
         C_STANDARD_REQUIRED ON
         C_EXTENSIONS ON
 )
-if(LPAC_DYNAMIC_LIBEUICC)
+if (LPAC_DYNAMIC_LIBEUICC AND NOT EMSCRIPTEN)
     # Only useful on Windows, and will lead to invalid arguments on ld.gold.
-    if(WIN32)
+    if (WIN32)
         target_link_options(euicc PRIVATE "LINKER:--export-all-symbols")
-    endif()
+    endif ()
     if (NOT STANDALONE_MODE)
         # Install a pkg-config file
         configure_file(libeuicc.pc.in libeuicc.pc @ONLY)
@@ -80,9 +84,9 @@ if(LPAC_DYNAMIC_LIBEUICC)
         # Configure libeuicc.so installation
         set_target_properties(euicc PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR})
         install(TARGETS euicc FILE_SET public_headers DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-    endif()
+    endif ()
     install(TARGETS euicc LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-endif()
+endif ()
 
 if (LIBEUICC_REDUCED_STDLIB_CALL)
     target_compile_definitions(euicc PRIVATE LIBEUICC_REDUCED_STDLIB_CALL)

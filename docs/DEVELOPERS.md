@@ -90,6 +90,10 @@ You may need to install `mingw-w64-clang-aarch64-cmake`, `mingw-w64-clang-aarch6
 
 Download prebuilt curl dll is also needed. Refer to the previous compilation steps.
 
+## JSON-RPC integration
+
+See [JSON-RPC integration](RPC-INTEGRATION.md) for build targets, CLI usage, and the WebAssembly reactor interface.
+
 ## Debug
 
 Please see [debug environment variables](ENVVARS.md)

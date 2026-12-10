@@ -1,6 +1,10 @@
-add_library(lpac-utils SHARED lpac/utils.c)
-install(TARGETS lpac-utils LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-target_link_libraries(lpac-utils PUBLIC ${CJSON_LIBRARY} cjson-ext euicc)
+if(EMSCRIPTEN)
+    add_library(lpac-utils STATIC lpac/utils.c)
+else()
+    add_library(lpac-utils SHARED lpac/utils.c)
+    install(TARGETS lpac-utils LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+target_link_libraries(lpac-utils PUBLIC cjson-ext euicc)
 target_compile_options(lpac-utils PRIVATE -Wall -Wextra)
 
 if(WIN32)
