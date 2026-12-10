@@ -1,0 +1,134 @@
+{
+  "$schema": "https://meta.open-rpc.org",
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "LPAc JSON-RPC Client API",
+    "description": "The LPAc JSON-RPC Client API, providing a standardized interface for interacting with the LPAc client.",
+    "version": "",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://spdx.org/licenses/AGPL-3.0-only.html"
+    },
+    "contact": {
+      "name": "LPAC",
+      "url": "https://github.com/estkme-group/lpac"
+    }
+  },
+  "externalDocs": {
+    "url": "https://github.com/estkme-group/lpac/tree/HEAD/docs/RPC-INTEGRATION.md",
+    "description": "LPAc JSON-RPC integration"
+  },
+  "methods": [],
+  "components": {
+    "contentDescriptors": {
+      "void-return": {
+        "name": "The function is void return",
+        "summary": "No return value",
+        "description": "The void return indicates that the function does not return any value.",
+        "schema": {
+          "type": "null",
+          "title": "The void return",
+          "description": "Indicates that the function does not return any value."
+        }
+      }
+    },
+    "tags": {
+      "http": {
+        "name": "HTTP",
+        "description": "HTTP interface, used for communication over HTTP"
+      },
+      "apdu": {
+        "name": "APDU",
+        "description": "APDU interface, used for communication over APDU"
+      },
+      "event": {
+        "name": "Event",
+        "description": "Notify that data has changed"
+      }
+    },
+    "schemas": {
+      "integer": {
+        "title": "Generic integer",
+        "description": "A generic integer value.",
+        "type": "integer"
+      },
+      "HexadecimalEncoded": {
+        "title": "Hexadecimal-encoded",
+        "description": "The hexadecimal-encoded string, representing the byte-array.",
+        "type": "string"
+      },
+      "LoadBPPProgressEvent": {
+        "title": "Load BPP Progress Event",
+        "description": "Load bound profile package progress event",
+        "type": "object",
+        "properties": {
+          "loaded": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "loaded",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "HTTPRequest": {
+        "title": "HTTP Request",
+        "description": "The http request, represented as an object containing the URL, method, headers, and body.",
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The URL of the HTTP request"
+          },
+          "method": {
+            "const": "POST",
+            "description": "The HTTP method, which is always POST"
+          },
+          "headers": {
+            "type": "array",
+            "description": "The HTTP headers, represented as an array of strings in the format 'Header-Name: Header-Value'",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "string",
+            "description": "The request body, in hexadecimal-encoded format"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "HTTPResponse": {
+        "title": "HTTP Response",
+        "description": "The http response, represented as an object containing the status and body.",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The response HTTP status code"
+          },
+          "body": {
+            "type": "string",
+            "description": "The response body, in hexadecimal-encoded format"
+          }
+        },
+        "required": [
+          "status",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

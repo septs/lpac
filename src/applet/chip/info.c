@@ -128,7 +128,7 @@ static int applet_main(__attribute__((unused)) int argc, __attribute__((unused))
             }
             if (ratList->allowedOperators) {
                 cJSON *jAllowedOperators = cJSON_CreateArray();
-                const struct es10b_operation_id *rptr = ratList->allowedOperators;
+                const struct es10b_operator_id *rptr = ratList->allowedOperators;
                 while (rptr) {
                     cJSON *joperator = cJSON_CreateObject();
                     cJSON_AddStringOrNullToObject(joperator, "plmn", rptr->plmn);

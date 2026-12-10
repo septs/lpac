@@ -1,0 +1,6 @@
+{"id":1,"method":"euicc.set_es10x_mss","params":[6]}
+{"id":1,"result":null}
+{"id":2,"method":"euicc.set_es10x_mss","params":[5]}
+{"id":2,"error":{"code":2002,"message":"The MSS MUST be between 6 and 253","data":null}}
+{"id":3,"method":"euicc.set_es10x_mss","params":[254]}
+{"id":3,"error":{"code":2002,"message":"The MSS MUST be between 6 and 253","data":null}}

@@ -1,8 +1,22 @@
+if (NOT LPAC_BUILD_RPC_CFFI)
+    set(LPAC_BUILD_RPC_SCHEMA ON CACHE BOOL "Build and embed the OpenRPC schema" FORCE)
+    set(LPAC_BUILD_RPC_DRIVER ON CACHE BOOL "Build JSON-RPC support for dynamically loaded eUICC drivers" FORCE)
+endif ()
+
 add_library(lpac-lib STATIC)
-target_link_libraries(lpac-lib PRIVATE cjson-ext euicc lpac-utils euicc-driver-loader)
+target_link_libraries(lpac-lib PRIVATE lpac-utils euicc-driver-loader)
+if (MINGW)
+    target_link_libraries(lpac-lib PRIVATE "-Wl,-Bstatic" winpthread "-Wl,-Bdynamic")
+else ()
+    find_package(Threads REQUIRED)
+    target_link_libraries(lpac-lib PRIVATE Threads::Threads)
+endif ()
 target_sources(
     lpac-lib
     PRIVATE
+        applet/rpc.c
+        applet/rpc/serve.c
+        applet/rpc/discover.c
         applet/chip/defaultsmdp.c
         applet/chip/info.c
         applet/chip/purge.c
@@ -27,6 +41,7 @@ target_sources(
         jprint.c
         lpac.c
 )
+target_include_directories(lpac-lib PRIVATE ${CMAKE_SOURCE_DIR}/json-rpc)
 target_sources(
     lpac-lib
     PUBLIC
@@ -50,19 +65,13 @@ target_sources(
 )
 
 add_executable(lpac lpac.rc)
-target_link_libraries(lpac PRIVATE lpac-lib)
+target_link_libraries(lpac PRIVATE lpac-lib lpac-rpc-runtime)
 target_sources(
     lpac
     PRIVATE
         main.c
 )
 target_compile_options(lpac PRIVATE -Wall -Wextra -Wconversion)
-
-include(${CMAKE_SOURCE_DIR}/cmake/git-version.cmake)
-if(NOT DEFINED LPAC_VERSION)
-    set(LPAC_VERSION ${CMAKE_PROJECT_VERSION})
-endif()
-target_compile_definitions(lpac-lib PRIVATE LPAC_VERSION="${LPAC_VERSION}")
 
 set_target_properties(lpac PROPERTIES
     BUILD_RPATH "${CMAKE_BINARY_DIR}"

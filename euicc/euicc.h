@@ -11,9 +11,10 @@
 #endif
 
 struct euicc_ctx {
-    const uint8_t *aid;
+    uint8_t aid[16];
     uint8_t aid_len;
     uint8_t es10x_mss;
+    uint8_t default_tac[4];
     struct {
         const struct euicc_apdu_interface *interface;
         struct {
@@ -52,6 +53,9 @@ struct euicc_ctx {
     void *userdata;
 };
 
-int euicc_init(struct euicc_ctx *ctx);
-void euicc_fini(struct euicc_ctx *ctx);
-void euicc_http_cleanup(struct euicc_ctx *ctx);
+int euicc_init(struct euicc_ctx *ctx) __attribute__((nonnull));
+void euicc_fini(struct euicc_ctx *ctx) __attribute__((nonnull));
+void euicc_apdu_cleanup(struct euicc_ctx *ctx) __attribute__((nonnull));
+void euicc_http_cleanup(struct euicc_ctx *ctx) __attribute__((nonnull));
+int euicc_set_isd_r_applet_id(struct euicc_ctx *ctx, const uint8_t *aid, size_t aid_len) __attribute__((nonnull));
+int euicc_set_http_server_address(struct euicc_ctx *ctx, const char *address) __attribute__((nonnull));

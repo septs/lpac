@@ -43,7 +43,10 @@ BUILD="$WORKSPACE/cmake-build-ci/$PRESET"
 mkdir -p "$ARTIFACT" "$BUILD"
 
 cd "$WORKSPACE" || exit 1
-cmake --preset "$PRESET"
+if is-cross-compile "$PRESET"; then
+    build-openrpc-schema
+fi
+cmake --preset "$PRESET" -DLPAC_BUILD_RPC_SCHEMA=ON
 cmake --build "$BUILD" --clean-first --target install --parallel
 
 if [[ "$RUN_TESTS" == 1 ]]; then

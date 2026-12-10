@@ -4,11 +4,126 @@
 #include "base64.h"
 #include "derutil.h"
 #include "hexutil.h"
-#include "logger.h"
+#include "tostr.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+static void es10c_notification_configuration_info_free_all(struct es10c_notification_configuration_info *info) {
+    while (info != NULL) {
+        struct es10c_notification_configuration_info *next = info->next;
+        free(info->profileManagementOperation);
+        free(info->notificationAddress);
+        free(info);
+        info = next;
+    }
+}
+
+static int es10c_parse_notification_configuration_info(struct es10c_notification_configuration_info **info,
+                                                       const uint8_t *buf, const uint32_t buf_len) {
+    struct euicc_derutil_node sequence = {0};
+    struct es10c_notification_configuration_info *last = NULL, *entry = NULL;
+
+    *info = NULL;
+    sequence.self.ptr = buf;
+
+    const char *operations[] = {
+        euicc_profilemanagementoperation2str(ES10B_PROFILE_MANAGEMENT_OPERATION_INSTALL),
+        euicc_profilemanagementoperation2str(ES10B_PROFILE_MANAGEMENT_OPERATION_ENABLE),
+        euicc_profilemanagementoperation2str(ES10B_PROFILE_MANAGEMENT_OPERATION_DISABLE),
+        euicc_profilemanagementoperation2str(ES10B_PROFILE_MANAGEMENT_OPERATION_DELETE),
+        NULL,
+    };
+
+    while (euicc_derutil_unpack_next(&sequence, &sequence, buf, buf_len) == 0) {
+        struct euicc_derutil_node field = {0};
+        if (sequence.tag != 0x30)
+            continue;
+        entry = calloc(1, sizeof(*entry));
+        if (entry == NULL)
+            goto err;
+        field.self.ptr = sequence.value;
+        while (euicc_derutil_unpack_next(&field, &field, sequence.value, sequence.length) == 0) {
+            switch (field.tag) {
+            case 0x03:
+            case 0x80: {
+                const int ret = euicc_derutil_convert_bin2bits_str(&entry->profileManagementOperation, field.value,
+                                                                   (int)field.length, operations);
+                if (ret < 0)
+                    goto err;
+                break;
+            }
+            case 0x0C:
+            case 0x81:
+                entry->notificationAddress = malloc((size_t)field.length + 1);
+                if (entry->notificationAddress == NULL)
+                    goto err;
+                memcpy(entry->notificationAddress, field.value, field.length);
+                entry->notificationAddress[field.length] = '\0';
+                break;
+            default:
+                break;
+            }
+        }
+        if (*info == NULL) {
+            *info = entry;
+        } else {
+            last->next = entry;
+        }
+        last = entry;
+        entry = NULL;
+    }
+
+    return 0;
+
+err:
+    es10c_notification_configuration_info_free_all(entry);
+    es10c_notification_configuration_info_free_all(*info);
+    *info = NULL;
+    return -1;
+}
+
+static int es10c_parse_profile_owner(struct es10b_operator_id *operation, const uint8_t *buf, const uint32_t buf_len) {
+    struct euicc_derutil_node field = {0};
+    field.self.ptr = buf;
+    while (euicc_derutil_unpack_next(&field, &field, buf, buf_len) == 0) {
+        char **output;
+        switch (field.tag) {
+        case 0x80:
+            output = &operation->plmn;
+            break;
+        case 0x81:
+            output = &operation->gid1;
+            break;
+        case 0x82:
+            output = &operation->gid2;
+            break;
+        default:
+            continue;
+        }
+        if (*output != NULL || (output == &operation->plmn && field.length != 3))
+            return -1;
+        *output = malloc(((size_t)field.length * 2U) + 1U);
+        if (euicc_hexutil_bin2hex(*output, (field.length * 2) + 1, field.value, field.length) < 0)
+            free(*output);
+        if (*output == NULL)
+            return -1;
+    }
+    return operation->plmn ? 0 : -1;
+}
+
+static int es10c_parse_dp_proprietary_data(struct es10c_dp_proprietary_data *dp, const uint8_t *buf,
+                                           const uint32_t buf_len) {
+    struct euicc_derutil_node field = {0};
+    field.self.ptr = buf;
+    while (euicc_derutil_unpack_next(&field, &field, buf, buf_len) == 0) {
+        if (field.tag == 0x06)
+            return euicc_derutil_pack_alloc(&dp->dp_oid, &dp->dp_oid_len, &field);
+    }
+    return -1;
+}
 
 int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_list **profileInfoList) {
     int fret = 0;
@@ -22,6 +137,7 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
     struct euicc_derutil_node tmpnode, n_profileInfoListOk, n_ProfileInfo;
 
     struct es10c_profile_info_list *list_wptr = NULL;
+    static const char *profile_policy_rules[] = {"pprUpdateControl", "ppr1", "ppr2", "ppr3", NULL};
 
     int tmpint;
 
@@ -63,6 +179,13 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
 
         memset(p, 0, sizeof(*p));
 
+        if (*profileInfoList == NULL) {
+            *profileInfoList = p;
+        } else {
+            list_wptr->next = p;
+        }
+        list_wptr = p;
+
         tmpnode.self.ptr = n_ProfileInfo.value;
         tmpnode.self.length = 0;
 
@@ -79,7 +202,7 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
                 euicc_hexutil_bin2hex(p->isdpAid, sizeof(p->isdpAid), tmpnode.value, tmpnode.length);
                 break;
             case 0x9F70:
-                tmpint = euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
+                tmpint = (int)euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
                 switch (tmpint) {
                 case ES10C_PROFILE_STATE_DISABLED:
                 case ES10C_PROFILE_STATE_ENABLED:
@@ -112,7 +235,7 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
                 }
                 break;
             case 0x93:
-                tmpint = euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
+                tmpint = (int)euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
                 switch (tmpint) {
                 case ES10C_ICON_TYPE_JPEG:
                 case ES10C_ICON_TYPE_PNG:
@@ -124,13 +247,13 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
                 }
                 break;
             case 0x94:
-                p->icon = malloc(euicc_base64_encode_len(tmpnode.length));
+                p->icon = malloc(euicc_base64_encode_len((int)tmpnode.length));
                 if (p->icon) {
-                    euicc_base64_encode(p->icon, tmpnode.value, tmpnode.length);
+                    euicc_base64_encode(p->icon, tmpnode.value, (int)tmpnode.length);
                 }
                 break;
             case 0x95:
-                tmpint = euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
+                tmpint = (int)euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
                 switch (tmpint) {
                 case ES10C_PROFILE_CLASS_TEST:
                 case ES10C_PROFILE_CLASS_PROVISIONING:
@@ -142,22 +265,34 @@ int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_lis
                     break;
                 }
                 break;
-            case 0xB6:
-            case 0xB7:
-            case 0xB8:
-            case 0x99:
-                euicc_apdu_unhandled_tag_print(ctx->apdu.log_fp, &tmpnode);
+            case 0xB6: {
+                if (p->notificationConfigurationInfo)
+                    goto err;
+                const int ret = es10c_parse_notification_configuration_info(&p->notificationConfigurationInfo,
+                                                                            tmpnode.value, tmpnode.length);
+                if (ret < 0)
+                    goto err;
                 break;
             }
+            case 0xB7:
+                if (es10c_parse_profile_owner(&p->profileOwner, tmpnode.value, tmpnode.length) < 0)
+                    goto err;
+                break;
+            case 0xB8:
+                if (es10c_parse_dp_proprietary_data(&p->dpProprietaryData, tmpnode.value, tmpnode.length) < 0)
+                    goto err;
+                break;
+            case 0x99: {
+                if (p->profilePolicyRules || tmpnode.length > INT_MAX)
+                    goto err;
+                const int ret = euicc_derutil_convert_bin2bits_str(&p->profilePolicyRules, tmpnode.value,
+                                                                   (int)tmpnode.length, profile_policy_rules);
+                if (ret < 0)
+                    goto err;
+                break;
+            }
+            }
         }
-
-        if (*profileInfoList == NULL) {
-            *profileInfoList = p;
-        } else {
-            list_wptr->next = p;
-        }
-
-        list_wptr = p;
     }
 
     goto exit;
@@ -379,7 +514,13 @@ exit:
     return fret;
 }
 
-int es10c_set_nickname(struct euicc_ctx *ctx, const char *iccid, const char *profileNickname) {
+inline int es10c_set_nickname(struct euicc_ctx *ctx, const char *iccid, const char *profileNickname) {
+    const size_t nicknameLen = strlen(profileNickname);
+    return es10c_set_nickname_with_bytes(ctx, iccid, (uint8_t *)profileNickname, nicknameLen);
+}
+
+int es10c_set_nickname_with_bytes(struct euicc_ctx *ctx, const char *iccid, const uint8_t *nickname,
+                                  const size_t nicknameLen) {
     int fret = 0;
     uint8_t asn1iccid[10];
     struct euicc_derutil_node n_request, n_iccid, n_profileNickname;
@@ -406,8 +547,8 @@ int es10c_set_nickname(struct euicc_ctx *ctx, const char *iccid, const char *pro
     n_iccid.pack.next = &n_profileNickname;
 
     n_profileNickname.tag = 0x90;
-    n_profileNickname.length = strlen(profileNickname);
-    n_profileNickname.value = (const uint8_t *)profileNickname;
+    n_profileNickname.length = (uint32_t)nicknameLen;
+    n_profileNickname.value = nickname;
 
     reqlen = sizeof(ctx->apdu._internal.request_buffer.body);
     if (euicc_derutil_pack(ctx->apdu._internal.request_buffer.body, &reqlen, &n_request)) {
@@ -445,6 +586,12 @@ void es10c_profile_info_list_free_all(struct es10c_profile_info_list *profileInf
         free(profileInfoList->serviceProviderName);
         free(profileInfoList->profileName);
         free(profileInfoList->icon);
+        es10c_notification_configuration_info_free_all(profileInfoList->notificationConfigurationInfo);
+        free(profileInfoList->profileOwner.plmn);
+        free(profileInfoList->profileOwner.gid1);
+        free(profileInfoList->profileOwner.gid2);
+        free(profileInfoList->dpProprietaryData.dp_oid);
+        free(profileInfoList->profilePolicyRules);
         free(profileInfoList);
         profileInfoList = next;
     }

@@ -5,6 +5,7 @@
 #endif
 
 enum euicc_driver_type {
+    DRIVER_UNDEFINED = 0,
     DRIVER_APDU,
     DRIVER_HTTP,
 };
