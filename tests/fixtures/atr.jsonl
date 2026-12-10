@@ -1,0 +1,6 @@
+{"id":1,"method":"utility.parse_atr","params":["3b00"]}
+{"id":1,"result":{"euicc_related_functions":false,"lsis":false}}
+{"id":2,"method":"utility.parse_atr","params":["3b9f97c00a3fc6828031e073fe211b65d0023314a5810fe4"]}
+{"id":2,"result":{"euicc_related_functions":true,"lsis":false}}
+{"id":3,"method":"utility.parse_atr","params":["3b9f96803fc7838031e073f6211367560762e027030084"]}
+{"id":3,"result":{"euicc_related_functions":true,"lsis":true}}

@@ -97,6 +97,7 @@ static int applet_main(int argc, char **argv) {
 err:
     fret = -1;
 exit:
+    euicc_apdu_cleanup(&euicc_ctx);
     euicc_http_cleanup(&euicc_ctx);
     return fret;
 }

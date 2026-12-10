@@ -1,4 +1,5 @@
 #include "es10b.h"
+#include "es10b_ex.h"
 #include "euicc.private.h"
 
 #include "base64.h"
@@ -19,13 +20,16 @@ int es10b_prepare_download_r(struct euicc_ctx *ctx, char **b64_PrepareDownloadRe
     uint8_t *respbuf = NULL;
     unsigned resplen;
 
+    bool cc_required = false;
+    uint8_t *transaction_id = NULL;
+    size_t transaction_id_len = 0;
+
     EUICC_SHA256_CTX sha256ctx;
     uint8_t hashCC[SHA256_BLOCK_SIZE];
 
     uint8_t *smdpSigned2 = NULL, *smdpSignature2 = NULL, *smdpCertificate = NULL;
     int smdpSigned2_len, smdpSignature2_len, smdpCertificate_len;
-    struct euicc_derutil_node n_request, n_smdpSigned2, n_smdpSignature2, n_smdpCertificate, n_hashCc, n_transactionId,
-        n_ccRequiredFlag;
+    struct euicc_derutil_node n_request, n_smdpSigned2, n_smdpSignature2, n_smdpCertificate, n_hashCc;
 
     *b64_PrepareDownloadResponse = NULL;
 
@@ -74,19 +78,15 @@ int es10b_prepare_download_r(struct euicc_ctx *ctx, char **b64_PrepareDownloadRe
         goto err;
     }
 
-    if (euicc_derutil_unpack_find_tag(&n_transactionId, 0x80, n_smdpSigned2.value, n_smdpSigned2.length) < 0) {
-        goto err;
-    }
-
-    if (euicc_derutil_unpack_find_tag(&n_ccRequiredFlag, 0x01, n_smdpSigned2.value, n_smdpSigned2.length) < 0) {
-        goto err;
-    }
-
     n_request.tag = 0xBF21;
     n_request.pack.child = &n_smdpSigned2;
     n_smdpSigned2.pack.next = &n_smdpSignature2;
 
-    if (euicc_derutil_convert_bin2long(n_ccRequiredFlag.value, n_ccRequiredFlag.length)) {
+    if (es10b_ex_parse_smdp_signed2(param->b64_smdpSigned2, &cc_required, &transaction_id, &transaction_id_len) < 0) {
+        goto err;
+    }
+
+    if (cc_required) {
         if ((!param_user->confirmationCode) || (strlen(param_user->confirmationCode) == 0)) {
             goto err;
         }
@@ -100,7 +100,7 @@ int es10b_prepare_download_r(struct euicc_ctx *ctx, char **b64_PrepareDownloadRe
         memset(&sha256ctx, 0, sizeof(sha256ctx));
         euicc_sha256_init(&sha256ctx);
         euicc_sha256_update(&sha256ctx, hashCC, sizeof(hashCC));
-        euicc_sha256_update(&sha256ctx, n_transactionId.value, n_transactionId.length);
+        euicc_sha256_update(&sha256ctx, transaction_id, transaction_id_len);
         euicc_sha256_final(&sha256ctx, hashCC);
 
         n_hashCc.tag = 0x04;
@@ -149,6 +149,7 @@ err:
     free(*b64_PrepareDownloadResponse);
     *b64_PrepareDownloadResponse = NULL;
 exit:
+    free(transaction_id);
     free(smdpSigned2);
     smdpSigned2 = NULL;
     free(smdpSignature2);
@@ -162,129 +163,70 @@ exit:
     return fret;
 }
 
-static int es10b_load_bound_profile_package_tx(struct euicc_ctx *ctx,
-                                               struct es10b_load_bound_profile_package_result *result,
-                                               const uint8_t *reqbuf, int reqbuf_len) {
+struct es10b_load_progress_context {
+    uint32_t loaded;
+    uint32_t total;
+    es10b_load_bound_profile_package_progress_callback callback;
+    void *userdata;
+};
+
+static void es10b_load_bound_profile_package_progress(const uint32_t bytes_sent, void *userdata) {
+    struct es10b_load_progress_context *progress = userdata;
+
+    progress->loaded += bytes_sent;
+    if (progress->callback)
+        progress->callback(progress->loaded, progress->total, progress->userdata);
+}
+
+static int es10b_profile_installation_result_to_base64(char **b64_PendingNotification, const uint8_t *response,
+                                                       const uint32_t response_length) {
+    struct euicc_derutil_node n_ProfileInstallationResult, tmpnode;
+
+    int ret = euicc_derutil_unpack_find_tag(&n_ProfileInstallationResult, 0xBF37, response, response_length);
+
+    if (ret < 0) {
+        ret = euicc_derutil_unpack_find_tag(&tmpnode, 0xBF2B, response, response_length);
+        if (ret < 0)
+            return -1;
+
+        ret = euicc_derutil_unpack_find_tag(&tmpnode, 0xA0, tmpnode.value, tmpnode.length);
+        if (ret < 0)
+            return -1;
+
+        ret = euicc_derutil_unpack_find_tag(&n_ProfileInstallationResult, 0xBF37, tmpnode.value, tmpnode.length);
+        if (ret < 0)
+            return -1;
+    }
+
+    free(*b64_PendingNotification);
+    *b64_PendingNotification = malloc(euicc_base64_encode_len((int)n_ProfileInstallationResult.self.length));
+    if (!*b64_PendingNotification)
+        return -1;
+    if (euicc_base64_encode(*b64_PendingNotification, n_ProfileInstallationResult.self.ptr,
+                            (int)n_ProfileInstallationResult.self.length)
+        < 0) {
+        free(*b64_PendingNotification);
+        *b64_PendingNotification = NULL;
+        return -1;
+    }
+    return 0;
+}
+
+static int es10b_load_bound_profile_package_tx(struct euicc_ctx *ctx, char **b64_PendingNotification,
+                                               const uint8_t *reqbuf, const int reqbuf_len,
+                                               struct es10b_load_progress_context *progress) {
     int fret = 0;
     uint8_t *respbuf = NULL;
     unsigned resplen;
 
-    result->seqNumber = 0;
-    result->bppCommandId = ES10B_BPP_COMMAND_ID_UNDEFINED;
-    result->errorReason = ES10B_ERROR_REASON_UNDEFINED;
-    result->iccid = NULL;
-
-    if (es10x_command(ctx, &respbuf, &resplen, reqbuf, reqbuf_len) < 0) {
+    if (es10x_command_with_progress(ctx, &respbuf, &resplen, reqbuf, reqbuf_len,
+                                    es10b_load_bound_profile_package_progress, progress)
+        < 0) {
         goto err;
     }
 
-    if (resplen > 0) {
-        struct euicc_derutil_node tmpnode, n_notificationMetadata, n_sequenceNumber, n_iccid, n_finalResult;
-
-        if (euicc_derutil_unpack_find_tag(&tmpnode, 0xBF37, respbuf, resplen) < 0) // ProfileInstallationResult
-        {
-            goto err;
-        }
-
-        if (euicc_derutil_unpack_find_tag(&tmpnode, 0xBF27, tmpnode.value, tmpnode.length)
-            < 0) // ProfileInstallationResultData
-        {
-            goto err;
-        }
-
-        if (euicc_derutil_unpack_find_tag(&n_notificationMetadata, 0xBF2F, tmpnode.value,
-                                          tmpnode.length)
-            < 0) // NotificationMetadata
-        {
-            goto err;
-        }
-
-        if (euicc_derutil_unpack_find_tag(&tmpnode, 0xA2, tmpnode.value, tmpnode.length) < 0) // finalResult
-        {
-            goto err;
-        }
-
-        if (euicc_derutil_unpack_first(&n_finalResult, tmpnode.value, tmpnode.length) < 0) {
-            goto err;
-        }
-
-        if (euicc_derutil_unpack_find_tag(&n_sequenceNumber, 0x80, n_notificationMetadata.value,
-                                          n_notificationMetadata.length)
-            == 0) {
-            result->seqNumber = euicc_derutil_convert_bin2long(n_sequenceNumber.value, n_sequenceNumber.length);
-        }
-
-        if (euicc_derutil_unpack_find_tag(&n_iccid, 0x5A, n_notificationMetadata.value, n_notificationMetadata.length)
-            == 0) {
-            result->iccid = malloc((n_iccid.length * 2) + 1);
-            if (result->iccid) {
-                if (euicc_hexutil_bin2gsmbcd(result->iccid, (n_iccid.length * 2) + 1, n_iccid.value, n_iccid.length)
-                    < 0) {
-                    free(result->iccid);
-                    result->iccid = NULL;
-                }
-            }
-        }
-
-        switch (n_finalResult.tag) {
-        case 0xA0: // SuccessResult
-            break;
-        case 0xA1: // ErrorResult
-            tmpnode.self.ptr = n_finalResult.value;
-            tmpnode.self.length = 0;
-            while (euicc_derutil_unpack_next(&tmpnode, &tmpnode, n_finalResult.value, n_finalResult.length) == 0) {
-                long tmpint;
-                switch (tmpnode.tag) {
-                case 0x80:
-                    tmpint = euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
-                    switch (tmpint) {
-                    case ES10B_BPP_COMMAND_ID_INITIALISE_SECURE_CHANNEL:
-                    case ES10B_BPP_COMMAND_ID_CONFIGURE_ISDP:
-                    case ES10B_BPP_COMMAND_ID_STORE_METADATA:
-                    case ES10B_BPP_COMMAND_ID_STORE_METADATA2:
-                    case ES10B_BPP_COMMAND_ID_REPLACE_SESSION_KEYS:
-                    case ES10B_BPP_COMMAND_ID_LOAD_PROFILE_ELEMENTS:
-                        result->bppCommandId = tmpint;
-                        break;
-                    default:
-                        result->bppCommandId = ES10B_BPP_COMMAND_ID_UNDEFINED;
-                        break;
-                    }
-                    break;
-                case 0x81:
-                    tmpint = euicc_derutil_convert_bin2long(tmpnode.value, tmpnode.length);
-                    switch (tmpint) {
-                    case ES10B_ERROR_REASON_INCORRECT_INPUT_VALUES:
-                    case ES10B_ERROR_REASON_INVALID_SIGNATURE:
-                    case ES10B_ERROR_REASON_INVALID_TRANSACTION_ID:
-                    case ES10B_ERROR_REASON_UNSUPPORTED_CRT_VALUES:
-                    case ES10B_ERROR_REASON_UNSUPPORTED_REMOTE_OPERATION_TYPE:
-                    case ES10B_ERROR_REASON_UNSUPPORTED_PROFILE_CLASS:
-                    case ES10B_ERROR_REASON_SCP03T_STRUCTURE_ERROR:
-                    case ES10B_ERROR_REASON_SCP03T_SECURITY_ERROR:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_ICCID_ALREADY_EXISTS_ON_EUICC:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_INSUFFICIENT_MEMORY_FOR_PROFILE:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_INTERRUPTION:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_PE_PROCESSING_ERROR:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_DATA_MISMATCH:
-                    case ES10B_ERROR_REASON_TEST_PROFILE_INSTALL_FAILED_DUE_TO_INVALID_NAA_KEY:
-                    case ES10B_ERROR_REASON_PPR_NOT_ALLOWED:
-                    case ES10B_ERROR_REASON_INSTALL_FAILED_DUE_TO_UNKNOWN_ERROR:
-                        result->errorReason = tmpint;
-                        break;
-                    default:
-                        result->errorReason = ES10B_ERROR_REASON_UNDEFINED;
-                        break;
-                    }
-                    break;
-                default:
-                    break;
-                }
-            }
-            goto err;
-        default:
-            goto err;
-        }
+    if (resplen > 0 && es10b_profile_installation_result_to_base64(b64_PendingNotification, respbuf, resplen) < 0) {
+        goto err;
     }
 
     fret = 0;
@@ -298,8 +240,9 @@ exit:
     return fret;
 }
 
-int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result,
-                                       const char *b64_BoundProfilePackage) {
+int es10b_load_bound_profile_package_r_with_progress(
+    struct euicc_ctx *ctx, char **b64_PendingNotification, const char *b64_BoundProfilePackage,
+    const es10b_load_bound_profile_package_progress_callback progress_callback, void *progress_userdata) {
     int fret = 0;
 
     uint8_t *bpp = NULL;
@@ -309,6 +252,15 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     int reqbuf_len;
 
     struct euicc_derutil_node tmpnode, tmpchildnode, n_BoundProfilePackage;
+    struct es10b_load_progress_context progress = {
+        .callback = progress_callback,
+        .userdata = progress_userdata,
+    };
+
+    if (!b64_PendingNotification || !b64_BoundProfilePackage) {
+        return -1;
+    }
+    *b64_PendingNotification = NULL;
 
     bpp = malloc(euicc_base64_decode_len(b64_BoundProfilePackage));
     if (!bpp) {
@@ -322,6 +274,10 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         goto err;
     }
 
+    progress.total = n_BoundProfilePackage.self.length;
+    if (progress.callback)
+        progress.callback(progress.loaded, progress.total, progress.userdata);
+
     if (euicc_derutil_unpack_find_tag(&tmpnode, 0xBF23, n_BoundProfilePackage.value, n_BoundProfilePackage.length)
         < 0) {
         goto err;
@@ -330,7 +286,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = n_BoundProfilePackage.self.ptr;
     reqbuf_len = tmpnode.self.ptr - n_BoundProfilePackage.self.ptr + tmpnode.self.length;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -341,7 +297,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.self.length;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -352,7 +308,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.value - tmpnode.self.ptr;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -363,7 +319,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpchildnode.self.ptr;
         reqbuf_len = tmpchildnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -372,7 +328,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpnode.self.ptr;
         reqbuf_len = tmpnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -384,7 +340,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
     reqbuf = tmpnode.self.ptr;
     reqbuf_len = tmpnode.value - tmpnode.self.ptr;
 
-    if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+    if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
         goto err;
     }
 
@@ -395,7 +351,7 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
         reqbuf = tmpchildnode.self.ptr;
         reqbuf_len = tmpchildnode.self.length;
 
-        if (es10b_load_bound_profile_package_tx(ctx, result, reqbuf, reqbuf_len) < 0) {
+        if (es10b_load_bound_profile_package_tx(ctx, b64_PendingNotification, reqbuf, reqbuf_len, &progress) < 0) {
             goto err;
         }
     }
@@ -404,9 +360,34 @@ int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx, struct es10b_load_
 
 err:
     fret = -1;
+    free(*b64_PendingNotification);
+    *b64_PendingNotification = NULL;
 exit:
     free(bpp);
     bpp = NULL;
+    return fret;
+}
+
+inline int es10b_load_bound_profile_package_r(struct euicc_ctx *ctx,
+                                              struct es10b_load_bound_profile_package_result *result,
+                                              const char *b64_BoundProfilePackage) {
+    int fret;
+    char *b64_PendingNotification = NULL;
+    struct es10b_notification_metadata_list metadata = {0};
+
+    fret = es10b_load_bound_profile_package_r_with_progress(ctx, &b64_PendingNotification, b64_BoundProfilePackage,
+                                                            NULL, NULL);
+    if (b64_PendingNotification == NULL) {
+        fret = -1;
+        goto exit;
+    }
+    if (es10b_ex_pending_notification_parse(b64_PendingNotification, result, &metadata) < 0) {
+        fret = -1;
+    }
+exit:
+    free(b64_PendingNotification);
+    free(metadata.notificationAddress);
+    free(metadata.iccid);
     return fret;
 }
 
@@ -624,7 +605,7 @@ int es10b_authenticate_server_r(struct euicc_ctx *ctx, uint8_t **transaction_id,
         n_imei.value = imei;
         n_imei.length = imei_len;
     } else {
-        memcpy(imei, (uint8_t[]){0x35, 0x29, 0x06, 0x11}, 4);
+        memcpy(imei, ctx->default_tac, sizeof(ctx->default_tac));
     }
 
     if (param_user->matchingId) {
@@ -813,14 +794,23 @@ int es10b_prepare_download(struct euicc_ctx *ctx, const char *confirmationCode) 
     return fret;
 }
 
-int es10b_load_bound_profile_package(struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result) {
+int es10b_load_bound_profile_package_with_progress(
+    struct euicc_ctx *ctx, char **b64_PendingNotification,
+    const es10b_load_bound_profile_package_progress_callback progress_callback, void *progress_userdata) {
     int fret;
+
+    if (!b64_PendingNotification) {
+        return -1;
+    }
+    *b64_PendingNotification = NULL;
 
     if (ctx->http._internal.b64_bound_profile_package == NULL) {
         return -1;
     }
 
-    fret = es10b_load_bound_profile_package_r(ctx, result, ctx->http._internal.b64_bound_profile_package);
+    fret = es10b_load_bound_profile_package_r_with_progress(ctx, b64_PendingNotification,
+                                                            ctx->http._internal.b64_bound_profile_package,
+                                                            progress_callback, progress_userdata);
     if (fret < 0) {
         return fret;
     }
@@ -828,6 +818,27 @@ int es10b_load_bound_profile_package(struct euicc_ctx *ctx, struct es10b_load_bo
     free(ctx->http._internal.b64_bound_profile_package);
     ctx->http._internal.b64_bound_profile_package = NULL;
 
+    return fret;
+}
+
+inline int es10b_load_bound_profile_package(struct euicc_ctx *ctx,
+                                            struct es10b_load_bound_profile_package_result *result) {
+    int fret;
+    char *b64_PendingNotification = NULL;
+    struct es10b_notification_metadata_list metadata = {0};
+
+    fret = es10b_load_bound_profile_package_with_progress(ctx, &b64_PendingNotification, NULL, NULL);
+    if (b64_PendingNotification == NULL) {
+        fret = -1;
+        goto exit;
+    }
+    if (es10b_ex_pending_notification_parse(b64_PendingNotification, result, &metadata) < 0) {
+        fret = -1;
+    }
+exit:
+    free(b64_PendingNotification);
+    free(metadata.notificationAddress);
+    free(metadata.iccid);
     return fret;
 }
 
@@ -1204,6 +1215,12 @@ exit:
     return fret;
 }
 
+void es10b_load_bound_profile_package_result_free(struct es10b_load_bound_profile_package_result *result) {
+    if (result->iccid)
+        free(result->iccid);
+    free(result->sima_response);
+}
+
 void es10b_notification_metadata_list_free_all(struct es10b_notification_metadata_list *notificationMetadataList) {
     while (notificationMetadataList) {
         struct es10b_notification_metadata_list *next = notificationMetadataList->next;
@@ -1286,8 +1303,8 @@ int es10b_get_rat(struct euicc_ctx *ctx, struct es10b_rat **ratList) {
             } break;
             case 0xA1: { // allowed operators
                 struct euicc_derutil_node n_allowed_operator, n_operator;
-                struct es10b_operation_id *operations_wptr = NULL;
-                struct es10b_operation_id *p;
+                struct es10b_operator_id *operations_wptr = NULL;
+                struct es10b_operator_id *p;
 
                 n_allowed_operator.self.ptr = tmpchildnode.value;
                 n_allowed_operator.self.length = 0;
@@ -1295,7 +1312,7 @@ int es10b_get_rat(struct euicc_ctx *ctx, struct es10b_rat **ratList) {
                 while (euicc_derutil_unpack_next(&n_allowed_operator, &n_allowed_operator, tmpchildnode.value,
                                                  tmpchildnode.length)
                        == 0) {
-                    p = malloc(sizeof(struct es10b_operation_id));
+                    p = malloc(sizeof(struct es10b_operator_id));
                     if (!p) {
                         goto err;
                     }
@@ -1370,7 +1387,7 @@ exit:
 
 void es10b_rat_list_free_all(struct es10b_rat *ratList) {
     struct es10b_rat *next_rat;
-    struct es10b_operation_id *next_operation_id;
+    struct es10b_operator_id *next_operation_id;
 
     while (ratList) {
         next_rat = ratList->next;

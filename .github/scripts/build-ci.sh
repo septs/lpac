@@ -8,7 +8,6 @@ source "$SCRIPT_DIR/functions.sh"
 
 export PRESET DESTDIR TEST_DRIVER RUN_TESTS
 PRESET="${1:-}"
-PRESET_FILE="$WORKSPACE/.github/CMakePresets.json"
 DESTDIR="$(mktemp -d)"
 TEST_DRIVER=0
 RUN_TESTS=1
@@ -29,13 +28,13 @@ lpac-without-*)
     ;;
 lpac-windows-*)
     BUNDLE="$PRESET.zip"
-    if [[ "$PRESET" == *mingw* ]]; then
+    if preset-inherits-from "$PRESET" "mingw"; then
         RUN_TESTS=0 # FIXME: no criterion package available for MinGW in Debian
     fi
     ;;
 *)
     printf 'Usage: %s [configure preset]\n' "$0"
-    cmake --presets-file "$PRESET_FILE" --list-presets=configure
+    cmake --list-presets=configure
     exit 1
     ;;
 esac
@@ -44,7 +43,11 @@ BUILD="$WORKSPACE/cmake-build-ci/$PRESET"
 mkdir -p "$ARTIFACT" "$BUILD"
 
 cd "$WORKSPACE" || exit 1
-cmake --presets-file "$PRESET_FILE" --preset "$PRESET"
+if is-cross-compile "$PRESET"; then
+    cmake --preset openrpc-schema -B "$BUILD"
+    cmake --build "$BUILD" --clean-first --target openrpc-schema --parallel
+fi
+cmake --preset "$PRESET"
 cmake --build "$BUILD" --clean-first --target install --parallel
 
 if [[ "$RUN_TESTS" == 1 ]]; then
@@ -57,10 +60,10 @@ fi
 
 case "$PRESET" in
 lpac-windows-x86_64*)
-    copy-curl-win "$DESTDIR/executables/lib"
+    copy-curl "win64-mingw.zip" "$DESTDIR/executables"
     ;;
 lpac-windows-arm64*)
-    copy-curl-woa "$DESTDIR/executables/lib"
+    copy-curl "win64a-mingw.zip" "$DESTDIR/executables"
     ;;
 esac
 

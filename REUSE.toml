@@ -3,6 +3,7 @@ version = 1
 [[annotations]]
 path = [
     "src/**",
+    "json-rpc/**",
     "driver/**",
     "utils/**",
     "tests/**",
@@ -19,6 +20,7 @@ SPDX-License-Identifier = "LGPL-2.1-only OR LicenseRef-ESTKME-Commercial"
 path = [
     # Auxiliary files
     ".github/**",
+    "scripts/**",
     # Build system files
     "cmake/**",
     "CMakeLists.txt",
@@ -31,7 +33,8 @@ path = [
     ".clang-format",
     ".clang-format-ignore",
     ".git-blame-ignore-revs",
-    ".gitignore"
+    ".gitignore",
+    ".cmakefmt.yaml"
 ]
 SPDX-FileCopyrightText = "2023-2025 ESTKME TECHNOLOGY LIMITED, Hong Kong"
 SPDX-License-Identifier = "MIT"

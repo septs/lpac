@@ -1,0 +1,2 @@
+{"id":1,"method":"utility.parse_sima_response","params":["3007a0053003800100"]}
+{"id":1,"result":[{"pe_status":[{"status":0,"status_name":"ok","identification":null,"additional_information":null,"offset":null}],"profile_installation_aborted":false,"status_message":null}]}

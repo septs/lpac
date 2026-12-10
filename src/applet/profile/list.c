@@ -30,7 +30,7 @@ static int applet_main(__attribute__((unused)) int argc, __attribute__((unused))
         cJSON_AddStringOrNullToObject(jprofile, "iccid", rptr->iccid);
         cJSON_AddStringOrNullToObject(jprofile, "isdpAid", rptr->isdpAid);
         cJSON_AddStringOrNullToObject(jprofile, "profileState", euicc_profilestate2str(rptr->profileState));
-        cJSON_AddStringOrNullToObject(jprofile, "profileNickname", rptr->profileNickname);
+        cJSON_AddStringOrNullToObject(jprofile, "profileNickname", (const char *)rptr->profileNickname);
         cJSON_AddStringOrNullToObject(jprofile, "serviceProviderName", rptr->serviceProviderName);
         cJSON_AddStringOrNullToObject(jprofile, "profileName", rptr->profileName);
         cJSON_AddStringOrNullToObject(jprofile, "iconType", euicc_icontype2str(rptr->iconType));

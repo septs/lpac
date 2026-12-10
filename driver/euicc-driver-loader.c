@@ -1,5 +1,6 @@
 // Needed by dlinfo(3).
 #define _GNU_SOURCE
+#include "euicc-driver-loader.h"
 #include "driver.h"
 
 #include <lpac/list.h>
@@ -28,6 +29,7 @@
 #    include <dlfcn.h>
 #    include <libgen.h>
 #    include <mach-o/dyld.h>
+#    include <mach-o/loader.h>
 #    include <sys/syslimits.h>
 #elif defined(_WIN32)
 #    include <errhandlingapi.h>
@@ -169,6 +171,28 @@ static char *get_runpath() {
         return NULL;
     }
 }
+#elif defined(__APPLE__) && defined(__MACH__)
+static char *get_runpath() {
+    const struct mach_header *header = _dyld_get_image_header(0);
+    if (header == NULL) {
+        return NULL;
+    }
+
+    size_t header_size = sizeof(struct mach_header);
+    if (header->magic == MH_MAGIC_64) {
+        header_size = sizeof(struct mach_header_64);
+    }
+    const struct load_command *command = (const struct load_command *)((const char *)header + header_size);
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        if (command->cmd == LC_RPATH) {
+            const struct rpath_command *rpath = (const struct rpath_command *)command;
+            return strdup((const char *)rpath + rpath->path.offset);
+        }
+        command = (const struct load_command *)((const char *)command + command->cmdsize);
+    }
+
+    return strdup("$ORIGIN");
+}
 // If DT_RUNPATH is not accessable, use the first search path as alternative.
 #elif defined(__unix__) || defined(__unix)
 static char *get_runpath() {
@@ -243,7 +267,7 @@ static const struct euicc_driver *find_driver_by_path(const char *restrict dir, 
 
 static bool init_driver_list() {
     // If driver is not empty, means initialization has been done.
-    // But it prevent re-init driver when lpac running.
+    // But it prevents re-init driver when lpac running.
     if (!list_empty(&drivers)) {
         return true;
     }
@@ -385,30 +409,22 @@ int euicc_driver_list(int argc, char **argv) {
     return 0;
 }
 
-int euicc_driver_init(const char *apdu_driver_name, const char *http_driver_name) {
+enum euicc_driver_init_result euicc_driver_init_apdu(const char *apdu_driver_name) {
     _driver_apdu = find_driver(DRIVER_APDU, apdu_driver_name);
-    if (_driver_apdu == NULL) {
-        fprintf(stderr, "No APDU driver found\n");
-        return -1;
-    }
+    if (_driver_apdu == NULL)
+        return EUICC_DRIVER_INIT_NO_DRIVER;
+    if (_driver_apdu->init(&euicc_driver_interface_apdu))
+        return EUICC_DRIVER_INIT_FAILED;
+    return EUICC_DRIVER_INIT_SUCCESS;
+}
 
+enum euicc_driver_init_result euicc_driver_init_http(const char *http_driver_name) {
     _driver_http = find_driver(DRIVER_HTTP, http_driver_name);
-    if (_driver_http == NULL) {
-        fprintf(stderr, "No HTTP driver found\n");
-        return -1;
-    }
-
-    if (_driver_apdu->init(&euicc_driver_interface_apdu)) {
-        fprintf(stderr, "APDU driver init failed\n");
-        return -1;
-    }
-
-    if (_driver_http->init(&euicc_driver_interface_http)) {
-        fprintf(stderr, "HTTP driver init failed\n");
-        return -1;
-    }
-
-    return 0;
+    if (_driver_http == NULL)
+        return EUICC_DRIVER_INIT_NO_DRIVER;
+    if (_driver_http->init(&euicc_driver_interface_http))
+        return EUICC_DRIVER_INIT_FAILED;
+    return EUICC_DRIVER_INIT_SUCCESS;
 }
 
 void euicc_driver_fini() {
@@ -417,6 +433,15 @@ void euicc_driver_fini() {
     }
     if (_driver_http != NULL && _driver_http->fini != NULL) {
         _driver_http->fini(&euicc_driver_interface_http);
+    }
+}
+
+void euicc_driver_interface_add_to_list(cJSON *names, const enum euicc_driver_type type) {
+    if (!init_driver_list())
+        return;
+    list_for_each_entry_scoped(it, struct euicc_drivers_list, &drivers, list) {
+        if (it->driver->type == type && strcmp(it->driver->name, "stdio") != 0)
+            cJSON_AddItemToArray(names, cJSON_CreateString(it->driver->name));
     }
 }
 

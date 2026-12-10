@@ -9,9 +9,18 @@
 #define APDU_EUICC_HEADER 0x80, 0xE2
 #define APDU_CONTINUE_READ_HEADER 0x80, 0xC0, 0x00, 0x00
 
+/** GlobalPlatform Card Specification, Clause 11.1.4 Class Byte Coding */
+static uint8_t set_channel_to_cla(const uint8_t cla, const uint8_t channel) {
+    if (channel < 4) // b7 = 0 indicates the first interindustry class byte coding
+        return (cla & 0x9C) | channel;
+    if (channel < 20) // b7 = 1 indicates the further interindustry class byte coding
+        return (cla & 0xB0) | 0x40 | (channel - 4);
+    return cla;
+}
+
 static int es10x_transmit(struct euicc_ctx *ctx, struct apdu_response *response, struct apdu_request *req,
                           unsigned req_len) {
-    req->cla = (req->cla & 0xF0) | (ctx->apdu._internal.logic_channel & 0x0F);
+    req->cla = set_channel_to_cla(req->cla, ctx->apdu._internal.logic_channel);
     return euicc_apdu_transmit(ctx, response, req, req_len);
 }
 
@@ -76,8 +85,10 @@ static int es10x_command_buildrequest_last(struct euicc_ctx *ctx, uint8_t reqseq
     return es10x_command_buildrequest(ctx, request, 0x91, reqseq, der_req, req_len);
 }
 
-int es10x_command_iter(struct euicc_ctx *ctx, const uint8_t *der_req, unsigned req_len,
-                       int (*callback)(struct apdu_response *response, void *userdata), void *userdata) {
+int es10x_command_iter_with_progress(struct euicc_ctx *ctx, const uint8_t *der_req, unsigned req_len,
+                                     int (*callback)(struct apdu_response *response, void *userdata), void *userdata,
+                                     void (*progress_callback)(unsigned bytes_sent, void *userdata),
+                                     void *progress_userdata) {
     int ret, reqseq;
     struct apdu_request *req;
     const uint8_t *req_ptr;
@@ -102,11 +113,19 @@ int es10x_command_iter(struct euicc_ctx *ctx, const uint8_t *der_req, unsigned r
         if (ret < 0)
             return -1;
 
+        if (progress_callback)
+            progress_callback(rlen, progress_userdata);
+
         req_ptr += rlen;
         reqseq++;
     }
 
     return 0;
+}
+
+int es10x_command_iter(struct euicc_ctx *ctx, const uint8_t *der_req, unsigned req_len,
+                       int (*callback)(struct apdu_response *response, void *userdata), void *userdata) {
+    return es10x_command_iter_with_progress(ctx, der_req, req_len, callback, userdata, NULL, NULL);
 }
 
 struct userdata_es10x_command {
@@ -128,7 +147,9 @@ static int iter_es10x_command(struct apdu_response *response, void *userdata) {
     return 0;
 }
 
-int es10x_command(struct euicc_ctx *ctx, uint8_t **resp, unsigned *resp_len, const uint8_t *der_req, unsigned req_len) {
+int es10x_command_with_progress(struct euicc_ctx *ctx, uint8_t **resp, uint32_t *resp_len, const uint8_t *der_req,
+                                const uint32_t req_len, void (*progress_callback)(unsigned bytes_sent, void *userdata),
+                                void *progress_userdata) {
     int ret = 0;
     struct userdata_es10x_command ud;
 
@@ -136,7 +157,8 @@ int es10x_command(struct euicc_ctx *ctx, uint8_t **resp, unsigned *resp_len, con
     *resp_len = 0;
     memset(&ud, 0, sizeof(ud));
 
-    ret = es10x_command_iter(ctx, der_req, req_len, iter_es10x_command, &ud);
+    ret = es10x_command_iter_with_progress(ctx, der_req, req_len, iter_es10x_command, &ud, progress_callback,
+                                           progress_userdata);
     if (ret < 0) {
         free(ud.resp);
         return -1;
@@ -147,16 +169,43 @@ int es10x_command(struct euicc_ctx *ctx, uint8_t **resp, unsigned *resp_len, con
     return 0;
 }
 
+int es10x_command(struct euicc_ctx *ctx, uint8_t **resp, unsigned *resp_len, const uint8_t *der_req, unsigned req_len) {
+    return es10x_command_with_progress(ctx, resp, resp_len, der_req, req_len, NULL, NULL);
+}
+
+int euicc_set_isd_r_applet_id(struct euicc_ctx *ctx, const uint8_t *aid, const size_t aid_len) {
+    if (aid_len < 1 || aid_len > 16)
+        return -1;
+    ctx->aid_len = aid_len;
+    memcpy(ctx->aid, aid, aid_len);
+    return 0;
+}
+
+int euicc_set_http_server_address(struct euicc_ctx *ctx, const char *address) {
+    const char *copied = strdup(address);
+    if (copied == NULL)
+        return -1;
+    if (ctx->http.server_address != NULL)
+        free((char *)ctx->http.server_address);
+    ctx->http.server_address = copied;
+    return 0;
+}
+
 int euicc_init(struct euicc_ctx *ctx) {
     int ret;
 
-    if (ctx->aid == NULL) {
-        ctx->aid = (const uint8_t *)ISD_R_AID;
-        ctx->aid_len = sizeof(ISD_R_AID) - 1;
+    if (ctx->aid_len == 0) {
+        euicc_set_isd_r_applet_id(ctx, (const uint8_t *)ISD_R_AID, sizeof(ISD_R_AID) - 1);
     }
 
     if (ctx->es10x_mss == 0) {
         ctx->es10x_mss = 120;
+    }
+
+    // If default TAC is not set, set it to the default value
+    if (memcmp(ctx->default_tac, (uint8_t[4]){0}, sizeof(ctx->default_tac)) == 0) {
+        // The TAC from iPhone 11 (A2111)
+        memcpy(ctx->default_tac, (uint8_t[]){0x35, 0x29, 0x06, 0x11}, sizeof(ctx->default_tac));
     }
 
     ret = ctx->apdu.interface->connect(ctx);
@@ -165,7 +214,7 @@ int euicc_init(struct euicc_ctx *ctx) {
     }
 
     ret = ctx->apdu.interface->logic_channel_open(ctx, ctx->aid, ctx->aid_len);
-    if (ret < 0) {
+    if (ret <= 0) {
         ctx->apdu.interface->disconnect(ctx);
         return -1;
     }
@@ -176,12 +225,25 @@ int euicc_init(struct euicc_ctx *ctx) {
 }
 
 void euicc_fini(struct euicc_ctx *ctx) {
-    ctx->apdu.interface->logic_channel_close(ctx, ctx->apdu._internal.logic_channel);
-    ctx->apdu.interface->disconnect(ctx);
+    const int logic_channel = ctx->apdu._internal.logic_channel;
+    if (logic_channel <= 0)
+        return;
+
     ctx->apdu._internal.logic_channel = 0;
+    ctx->apdu.interface->logic_channel_close(ctx, (uint8_t)logic_channel);
+    ctx->apdu.interface->disconnect(ctx);
+}
+
+void euicc_apdu_cleanup(struct euicc_ctx *ctx) {
+    memset(ctx->aid, 0, sizeof(ctx->aid));
+    ctx->aid_len = 0;
+    ctx->es10x_mss = 0;
+    memset(&ctx->apdu._internal, 0, sizeof(ctx->apdu._internal));
 }
 
 void euicc_http_cleanup(struct euicc_ctx *ctx) {
+    free((char *)ctx->http.server_address);
+    ctx->http.server_address = NULL;
     free(ctx->http._internal.transaction_id_http);
     free(ctx->http._internal.transaction_id_bin);
     free(ctx->http._internal.b64_euicc_challenge);
@@ -194,5 +256,6 @@ void euicc_http_cleanup(struct euicc_ctx *ctx) {
     free(ctx->http._internal.b64_prepare_download_response);
     free(ctx->http._internal.b64_bound_profile_package);
     free(ctx->http._internal.b64_cancel_session_response);
+    memset(&ctx->http.status, 0, sizeof(ctx->http.status));
     memset(&ctx->http._internal, 0, sizeof(ctx->http._internal));
 }

@@ -1,0 +1,4 @@
+{"id":1,"method":"es10c.set_nickname","params":["89000123456789012341","QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="]}
+{"id":1,"error":{"code":2003,"message":"The 'nickname' MUST be a hexadecimal-encoded UTF-8 string of no more than 64 bytes.","data":null}}
+{"id":2,"method":"es10c.set_nickname","params":["89000123456789012341","/w=="]}
+{"id":2,"error":{"code":2003,"message":"The 'nickname' MUST be a hexadecimal-encoded UTF-8 string of no more than 64 bytes.","data":null}}

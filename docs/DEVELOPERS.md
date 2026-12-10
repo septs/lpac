@@ -80,15 +80,28 @@ See [aarch64-windows-zig.cmake](../cmake/aarch64-windows-zig.cmake)
 
 #### Cross compile on Linux x86_64 host (GNU toolchain)
 
-See [linux-mingw64-woa.cmake](../cmake/linux-mingw64-woa.cmake)
+See [linux-mingw.cmake](../cmake/linux-mingw.cmake) and select the `lpac-windows-arm64-mingw` configure preset.
 
 #### Build on Native Windows on ARM (MSYS2)
 
 It is possible to build on **WoA devices** with [MSYS2 ARM64 Support](https://www.msys2.org/wiki/arm64/)
 
-You may need to install `mingw-w64-clang-aarch64-cmake`, `mingw-w64-clang-aarch64-clang` and modify `cmake/linux-mingw64.cmake`(replace toolchain).
+You may need to install `mingw-w64-clang-aarch64-cmake`, `mingw-w64-clang-aarch64-clang` and modify `cmake/linux-mingw.cmake` (replace the toolchain).
 
 Download prebuilt curl dll is also needed. Refer to the previous compilation steps.
+
+## JSON-RPC integration
+
+LPAC provides a duplex JSON-RPC 2.0 API: the host can call LPAC methods, and LPAC can call back into the host. Calls
+**MUST** be serialized, and integrations **MUST** follow the eUICC lifecycle described in the general [JSON-RPC
+integration guide](RPC-INTEGRATION.md). The guide also covers API discovery and serving JSON-RPC over standard I/O with
+`lpac rpc serve`.
+
+LPAC can be integrated in three ways:
+
+- Use the command-line utility and standard I/O interface described in the [JSON-RPC integration guide](RPC-INTEGRATION.md).
+- Build a native shared library with a C ABI by following the [FFI integration guide](RPC-FFI-INTEGRATION.md).
+- Build a standalone WebAssembly reactor by following the [WebAssembly integration guide](RPC-WASM-INTEGATION.md).
 
 ## Debug
 
