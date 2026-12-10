@@ -6,6 +6,7 @@
 #include "applet/chip.h"
 #include "applet/notification.h"
 #include "applet/profile.h"
+#include "applet/rpc.h"
 #include "applet/version.h"
 
 #include <errno.h>
@@ -66,24 +67,24 @@ struct applet_entry driver_applet = {
 };
 
 static const struct applet_entry *applets[] = {
-    &driver_applet, &applet_chip, &applet_profile, &applet_notification, &applet_version, NULL,
+    &driver_applet, &applet_chip, &applet_profile, &applet_notification, &applet_rpc, &applet_version, NULL,
 };
 
 static int euicc_ctx_inited = 0;
+static bool stdio_rpc_mode;
 struct euicc_ctx euicc_ctx = {0};
 
-static bool setup_isdr_aid(const uint8_t **aid, uint8_t *aid_len) {
-    *aid = NULL;
-    *aid_len = 0;
-
+static bool setup_isdr_aid(struct euicc_ctx *ctx) {
     const char *value = getenv_or_default(ENV_ISD_R_AID, "A0000005591010FFFFFFFF8900000100");
     const size_t n = strlen(value);
     if (n % 2 != 0 || n < ISD_R_AID_MIN_LENGTH || n > ISD_R_AID_MAX_LENGTH)
         return false;
 
-    *aid_len = (uint8_t)n / 2;
-    *aid = calloc(*aid_len, sizeof(uint8_t));
-    return euicc_hexutil_hex2bin_r((uint8_t *)*aid, *aid_len, value, (uint32_t)n) > 0;
+    uint8_t aid[16];
+    const uint8_t aid_len = (uint8_t)n / 2;
+    if (euicc_hexutil_hex2bin_r(aid, sizeof(aid), value, (uint32_t)n) <= 0)
+        return false;
+    return euicc_set_isd_r_applet_id(ctx, aid, aid_len) == 0;
 }
 
 static bool setup_es10x_mss(uint8_t *mss) {
@@ -117,20 +118,32 @@ static bool setup_logger(FILE **apdu_log_fp, FILE **http_log_fp) {
 }
 
 int main_init_euicc(void) {
-    if (!setup_isdr_aid(&euicc_ctx.aid, &euicc_ctx.aid_len)) {
-        jprint_error("euicc_init", "invalid custom ISD-R applet id given");
+    if (!setup_isdr_aid(&euicc_ctx)) {
+        if (stdio_rpc_mode)
+            fprintf(stderr, "euicc_init: invalid custom ISD-R applet id given\n");
+        else
+            jprint_error("euicc_init", "invalid custom ISD-R applet id given");
         return -1;
     }
     if (!setup_es10x_mss(&euicc_ctx.es10x_mss)) {
-        jprint_error("euicc_init", "invalid custom ES10x MSS given");
+        if (stdio_rpc_mode)
+            fprintf(stderr, "euicc_init: invalid custom ES10x MSS given\n");
+        else
+            jprint_error("euicc_init", "invalid custom ES10x MSS given");
         return -1;
     }
     if (!setup_logger(&euicc_ctx.apdu.log_fp, &euicc_ctx.http.log_fp)) {
-        jprint_error("euicc_init", "invalid log file given");
+        if (stdio_rpc_mode)
+            fprintf(stderr, "euicc_init: invalid log file given\n");
+        else
+            jprint_error("euicc_init", "invalid log file given");
         return -1;
     }
     if (euicc_init(&euicc_ctx)) {
-        jprint_error("euicc_init", NULL);
+        if (stdio_rpc_mode)
+            fprintf(stderr, "euicc_init failed\n");
+        else
+            jprint_error("euicc_init", NULL);
         return -1;
     }
     euicc_ctx_inited = 1;
@@ -192,16 +205,35 @@ int lpac_main(int argc, char **argv) {
 
     memset(&euicc_ctx, 0, sizeof(euicc_ctx));
 
-    const char *apdu_driver = getenv(ENV_APDU_DRIVER);
+    stdio_rpc_mode = argc > 1 && strcmp(argv[1], "rpc") == 0;
 
-    const char *http_driver = getenv(ENV_HTTP_DRIVER);
+    if (!stdio_rpc_mode) {
+        const char *apdu_driver = getenv(ENV_APDU_DRIVER);
+        const char *http_driver = getenv(ENV_HTTP_DRIVER);
 
-    if (euicc_driver_init(apdu_driver, http_driver)) {
-        return -1;
+        const enum euicc_driver_init_result apdu_init_result = euicc_driver_init_apdu(apdu_driver);
+        if (apdu_init_result != EUICC_DRIVER_INIT_SUCCESS) {
+            if (apdu_init_result == EUICC_DRIVER_INIT_NO_DRIVER) {
+                fprintf(stderr, "No APDU driver found\n");
+            } else {
+                fprintf(stderr, "APDU driver init failed\n");
+            }
+            return -1;
+        }
+
+        const enum euicc_driver_init_result http_init_result = euicc_driver_init_http(http_driver);
+        if (http_init_result != EUICC_DRIVER_INIT_SUCCESS) {
+            if (http_init_result == EUICC_DRIVER_INIT_NO_DRIVER) {
+                fprintf(stderr, "No HTTP driver found\n");
+            } else {
+                fprintf(stderr, "HTTP driver init failed\n");
+            }
+            return -1;
+        }
+
+        euicc_ctx.apdu.interface = &euicc_driver_interface_apdu;
+        euicc_ctx.http.interface = &euicc_driver_interface_http;
     }
-
-    euicc_ctx.apdu.interface = &euicc_driver_interface_apdu;
-    euicc_ctx.http.interface = &euicc_driver_interface_http;
 
 #ifdef WIN32
     if (!check_windows_version()) {

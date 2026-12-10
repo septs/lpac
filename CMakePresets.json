@@ -76,6 +76,61 @@
         "strategy": "external"
       },
       "toolchainFile": "${sourceDir}/cmake/aarch64-windows-zig.cmake"
+    },
+    {
+      "name": "openrpc-schema",
+      "displayName": "JSON-RPC Schema",
+      "description": "Generate the OpenRPC schema documents for JSON-RPC",
+      "inherits": "standalone",
+      "cacheVariables": {
+        "BUILD_TESTING": "OFF",
+        "LPAC_BUILD_RPC_SCHEMA": "ON"
+      }
+    },
+    {
+      "name": "lpac-rpc-wasm",
+      "displayName": "JSON-RPC WebAssembly",
+      "description": "Build the standalone JSON-RPC WebAssembly reactor",
+      "binaryDir": "${sourceDir}/cmake-build-emscripten",
+      "installDir": "${sourceDir}/cmake-build-emscripten",
+      "cacheVariables": {
+        "LPAC_BUILD_RPC_WASM": "ON",
+        "LPAC_DYNAMIC_LIBEUICC": "OFF",
+        "LPAC_BUILD_RPC_DRIVER": "OFF",
+        "LPAC_BUILD_RPC_SCHEMA": "OFF"
+      },
+      "toolchainFile": "${sourceDir}/cmake/emscripten.cmake"
+    },
+    {
+      "name": "lpac-rpc-cffi",
+      "displayName": "Native JSON-RPC CFFI",
+      "description": "Build the native JSON-RPC CFFI static library",
+      "binaryDir": "${sourceDir}/cmake-build-rpc-cffi",
+      "installDir": "${sourceDir}/cmake-build-rpc-cffi",
+      "cacheVariables": {
+        "LPAC_BUILD_RPC_CFFI": "ON",
+        "LPAC_DYNAMIC_LIBEUICC": "OFF",
+        "LPAC_BUILD_RPC_DRIVER": "OFF",
+        "LPAC_BUILD_RPC_SCHEMA": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "lpac-rpc-wasm",
+      "configurePreset": "lpac-rpc-wasm",
+      "cleanFirst": true,
+      "targets": [
+        "lpac-rpc-wasm"
+      ]
+    },
+    {
+      "name": "lpac-rpc-cffi",
+      "configurePreset": "lpac-rpc-cffi",
+      "cleanFirst": true,
+      "targets": [
+        "lpac-rpc-cffi"
+      ]
     }
   ]
 }

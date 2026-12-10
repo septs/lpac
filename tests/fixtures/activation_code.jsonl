@@ -1,0 +1,12 @@
+{"id":1,"method":"utility.parse_activation_code","params":["LPA:1$smdpp.test.rsp.sysmocom.de$TS48v1_A"]}
+{"id":1,"result":{"server_address":"smdpp.test.rsp.sysmocom.de","matching_id":"TS48v1_A","oid":null,"confirmation_code_required":false}}
+{"id":2,"method":"utility.parse_activation_code","params":["LPA:1$SMDP.GSMA.COM$04386-AGYFT-A74Y8-3F815"]}
+{"id":2,"result":{"server_address":"SMDP.GSMA.COM","matching_id":"04386-AGYFT-A74Y8-3F815","oid":null,"confirmation_code_required":false}}
+{"id":3,"method":"utility.parse_activation_code","params":["LPA:1$SMDP.GSMA.COM$04386-AGYFT-A74Y8-3F815$$1"]}
+{"id":3,"result":{"server_address":"SMDP.GSMA.COM","matching_id":"04386-AGYFT-A74Y8-3F815","oid":"","confirmation_code_required":true}}
+{"id":4,"method":"utility.parse_activation_code","params":["LPA:1$SMDP.GSMA.COM$04386-AGYFT-A74Y8-3F815$1.3.6.1.4.1.31746$1"]}
+{"id":4,"result":{"server_address":"SMDP.GSMA.COM","matching_id":"04386-AGYFT-A74Y8-3F815","oid":"1.3.6.1.4.1.31746","confirmation_code_required":true}}
+{"id":5,"method":"utility.parse_activation_code","params":["LPA:1$SMDP.GSMA.COM$04386-AGYFT-A74Y8-3F815$1.3.6.1.4.1.31746"]}
+{"id":5,"result":{"server_address":"SMDP.GSMA.COM","matching_id":"04386-AGYFT-A74Y8-3F815","oid":"1.3.6.1.4.1.31746","confirmation_code_required":false}}
+{"id":6,"method":"utility.parse_activation_code","params":["LPA:1$SMDP.GSMA.COM$$1.3.6.1.4.1.31746"]}
+{"id":6,"result":{"server_address":"SMDP.GSMA.COM","matching_id":"","oid":"1.3.6.1.4.1.31746","confirmation_code_required":false}}

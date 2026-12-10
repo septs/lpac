@@ -334,6 +334,7 @@ err:
         jprint_error("cancelled", NULL);
     }
 exit:
+    es10b_load_bound_profile_package_result_free(&download_result);
     euicc_http_cleanup(&euicc_ctx);
     return fret;
 }

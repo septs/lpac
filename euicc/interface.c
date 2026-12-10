@@ -42,7 +42,9 @@ int euicc_apdu_transmit(struct euicc_ctx *ctx, struct apdu_response *response, c
 
     memset(response, 0x00, sizeof(*response));
 
+#ifndef __EMSCRIPTEN__
     euicc_apdu_request_print(ctx->apdu.log_fp, request, request_len);
+#endif
 
     if (in->transmit(ctx, &response->data, &response->length, (uint8_t *)request, request_len) < 0)
         return -1;
@@ -54,7 +56,9 @@ int euicc_apdu_transmit(struct euicc_ctx *ctx, struct apdu_response *response, c
     response->sw2 = response->data[response->length - 1];
     response->length -= 2;
 
+#ifndef __EMSCRIPTEN__
     euicc_apdu_response_print(ctx->apdu.log_fp, response);
+#endif
 
     return 0;
 }

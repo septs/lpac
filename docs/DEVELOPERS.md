@@ -90,6 +90,19 @@ You may need to install `mingw-w64-clang-aarch64-cmake`, `mingw-w64-clang-aarch6
 
 Download prebuilt curl dll is also needed. Refer to the previous compilation steps.
 
+## JSON-RPC integration
+
+LPAC provides a duplex JSON-RPC 2.0 API: the host can call LPAC methods, and LPAC can call back into the host. Calls
+**MUST** be serialized, and integrations **MUST** follow the eUICC lifecycle described in the general [JSON-RPC
+integration guide](RPC-INTEGRATION.md). The guide also covers API discovery and serving JSON-RPC over standard I/O with
+`lpac rpc serve`.
+
+LPAC can be integrated in three ways:
+
+- Use the command-line utility and standard I/O interface described in the [JSON-RPC integration guide](RPC-INTEGRATION.md).
+- Build a native shared library with a C ABI by following the [FFI integration guide](RPC-FFI-INTEGRATION.md).
+- Build a standalone WebAssembly reactor by following the [WebAssembly integration guide](RPC-WASM-INTEGATION.md).
+
 ## Debug
 
 Please see [debug environment variables](ENVVARS.md)

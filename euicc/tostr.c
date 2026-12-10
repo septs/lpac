@@ -121,3 +121,35 @@ const char *euicc_errorreason2str(enum es10b_error_reason value) {
     }
     return "(no_str_available)";
 }
+
+const char *pe_status2str(const enum es10b_pe_status_code value) {
+    switch (value) {
+    case ES10B_PE_STATUS_OK:
+        return "ok";
+    case ES10B_PE_STATUS_PE_NOT_SUPPORTED:
+        return "pe_not_supported";
+    case ES10B_PE_STATUS_MEMORY_FAILURE:
+        return "memory_failure";
+    case ES10B_PE_STATUS_BAD_VALUES:
+        return "bad_values";
+    case ES10B_PE_STATUS_NOT_ENOUGH_MEMORY:
+        return "not_enough_memory";
+    case ES10B_PE_STATUS_INVALID_REQUEST_FORMAT:
+        return "invalid_request_format";
+    case ES10B_PE_STATUS_INVALID_PARAMETER:
+        return "invalid_parameter";
+    case ES10B_PE_STATUS_RUNTIME_NOT_SUPPORTED:
+        return "runtime_not_supported";
+    case ES10B_PE_STATUS_LIB_NOT_SUPPORTED:
+        return "lib_not_supported";
+    case ES10B_PE_STATUS_TEMPLATE_NOT_SUPPORTED:
+        return "template_not_supported";
+    case ES10B_PE_STATUS_FEATURE_NOT_SUPPORTED:
+        return "feature_not_supported";
+    case ES10B_PE_STATUS_PIN_CODE_MISSING:
+        return "pin_code_missing";
+    case ES10B_PE_STATUS_UNSUPPORTED_PROFILE_VERSION:
+        return "unsupported_profile_version";
+    }
+    return "unknown";
+}

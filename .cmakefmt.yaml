@@ -1,0 +1,33 @@
+format:
+  line_ending: unix
+  line_width: 120
+  tab_size: 2
+  use_tabs: false
+  fractional_tab_policy: use-space
+  max_empty_lines: 1
+  max_hanging_wrap_lines: 2
+  max_hanging_wrap_positional_args: 6
+  max_hanging_wrap_groups: 0
+  max_rows_cmdline: 2
+  wrap_after_first_arg_align: under-first-arg
+  continuation_align: under-first-value
+  argument_comment_style: preserve
+  dangle_parens: false
+  dangle_align: prefix
+  min_prefix_length: 4
+  max_prefix_length: 10
+  separate_ctrl_name_with_space: false
+  separate_fn_name_with_space: false
+  command_case: lower
+  keyword_case: upper
+markup:
+  enable_markup: true
+  first_comment_is_literal: true
+  literal_comment_pattern: ""
+  bullet_char: "*"
+  enum_char: '.'
+  fence_pattern: ^\s*[`~]{3}[^`\n]*$
+  ruler_pattern: ^[^\w\s]{3}.*[^\w\s]{3}$
+  hashruler_min_length: 10
+  canonicalize_hashrulers: true
+per_command_overrides: { }

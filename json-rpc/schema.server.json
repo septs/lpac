@@ -1,0 +1,853 @@
+{
+  "$schema": "https://meta.open-rpc.org",
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "LPAc JSON-RPC Server API",
+    "description": "The LPAc JSON-RPC API, providing methods for managing eUICC profiles and related operations.",
+    "version": "",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://spdx.org/licenses/AGPL-3.0-only.html"
+    },
+    "contact": {
+      "name": "LPAc",
+      "url": "https://github.com/estkme-group/lpac"
+    }
+  },
+  "externalDocs": {
+    "url": "https://github.com/estkme-group/lpac/tree/HEAD/docs/RPC-INTEGRATION.md",
+    "description": "LPAc JSON-RPC integration"
+  },
+  "methods": [],
+  "components": {
+    "tags": {
+      "browse": {
+        "name": "Browse",
+        "description": "(BREAD) List eUICC resources, drivers, or API docs; discover SM-DP+ servers."
+      },
+      "read": {
+        "name": "Read",
+        "description": "(BREAD) Retrieve eUICC/profile details, notifications, or provisioning status."
+      },
+      "edit": {
+        "name": "Edit",
+        "description": "(BREAD) Configure eUICC or profile state; manage provisioning, cancel sessions."
+      },
+      "add": {
+        "name": "Add",
+        "description": "(BREAD) Add or install eUICC resources, such as eSIM profiles."
+      },
+      "delete": {
+        "name": "Delete",
+        "description": "(BREAD) Remove profiles or notifications, or clear stored eUICC data."
+      },
+      "builtin": {
+        "name": "Built-in",
+        "description": "Built-in functions."
+      },
+      "driver": {
+        "name": "Driver",
+        "description": "Driver functions."
+      },
+      "es10a": {
+        "name": "ES10a",
+        "description": "ES10a functions."
+      },
+      "es10b": {
+        "name": "ES10b",
+        "description": "ES10b functions."
+      },
+      "es10c": {
+        "name": "ES10c",
+        "description": "ES10c functions."
+      },
+      "es11": {
+        "name": "ES11",
+        "description": "ES11 functions."
+      },
+      "es9p": {
+        "name": "ES9+",
+        "description": "ES9+ functions."
+      },
+      "euicc": {
+        "name": "eUICC",
+        "description": "eUICC functions."
+      },
+      "download": {
+        "name": "Download",
+        "description": "(Side Effect Group) Download an eSIM profile."
+      },
+      "notification": {
+        "name": "Notification",
+        "description": "(Side Effect Group) Notification functions."
+      },
+      "discovery": {
+        "name": "Discovery",
+        "description": "(Side Effect Group) Discovery functions."
+      },
+      "utility": {
+        "name": "Utility",
+        "description": "The utility functions used for various support tasks."
+      }
+    },
+    "schemas": {
+      "string": {
+        "title": "Generic string",
+        "description": "A generic string value.",
+        "type": "string"
+      },
+      "string[]": {
+        "type": "array",
+        "title": "Generic string array",
+        "description": "A generic list of strings.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "integer": {
+        "title": "Generic integer",
+        "description": "A generic integer value.",
+        "type": "integer"
+      },
+      "boolean": {
+        "title": "Generic boolean",
+        "description": "A generic boolean value.",
+        "type": "boolean"
+      },
+      "object": {
+        "title": "Generic object",
+        "description": "A generic object.",
+        "type": "object"
+      },
+      "ProfileInfoList": {
+        "title": "List of Profile Info",
+        "description": "The list of Profile Info entries.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ProfileInfo"
+        }
+      },
+      "ProfileInfo": {
+        "type": "object",
+        "properties": {
+          "iccid": {
+            "type": "string",
+            "description": "The Profile's Integrated Circuit Card Identifier, encoded as a hexadecimal string."
+          },
+          "isdp_aid": {
+            "type": "string",
+            "description": "The hexadecimal-encoded application identifier of the ISD-P containing the Profile."
+          },
+          "profile_state": {
+            "type": "string",
+            "enum": [
+              "disabled",
+              "enabled"
+            ],
+            "description": "The current state of the Profile."
+          },
+          "profile_nickname": {
+            "type": "string",
+            "description": "The end user's nickname for the Profile, with a maximum length of 64 UTF-8 characters."
+          },
+          "service_provider_name": {
+            "type": "string",
+            "description": "The operator or service provider name, with a maximum length of 32 UTF-8 characters."
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "The Profile name, with a maximum length of 64 UTF-8 characters."
+          },
+          "icon_type": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "png"
+            ],
+            "description": "The type of the icon image."
+          },
+          "icon": {
+            "type": "string",
+            "description": "The base64-encoded icon image."
+          },
+          "profile_class": {
+            "type": "string",
+            "enum": [
+              "test",
+              "provisioning",
+              "operational"
+            ],
+            "description": "The Profile class, which determines the rules applied to the Profile."
+          },
+          "notification_configuration_info": {
+            "type": "array",
+            "description": "Notification configuration information encoded according to ETSI TS 102 226.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "profile_management_operation": {
+                  "type": "array",
+                  "description": "The profile management operations for the notification configuration.",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "install",
+                      "enable",
+                      "disable",
+                      "delete",
+                      "unknown"
+                    ]
+                  }
+                },
+                "notification_address": {
+                  "type": "string",
+                  "description": "The notification address for the notification configuration."
+                }
+              },
+              "required": [
+                "profile_management_operation",
+                "notification_address"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "profile_owner": {
+            "$ref": "#/components/schemas/OperatorId",
+            "description": "The operator identity associated with the Profile owner."
+          },
+          "dp_proprietary_data": {
+            "$ref": "#/components/schemas/DpProprietaryData",
+            "description": "Proprietary Profile data supplied by the SM-DP+ that created the Profile."
+          },
+          "ppr_ids": {
+            "$ref": "#/components/schemas/ProfilePolicyRuleList",
+            "description": "The identifiers of all Profile Policy Rules applied to the Profile."
+          }
+        },
+        "required": [
+          "iccid",
+          "isdp_aid",
+          "profile_state",
+          "profile_nickname",
+          "service_provider_name",
+          "profile_name",
+          "icon_type",
+          "icon",
+          "profile_class"
+        ],
+        "additionalProperties": false
+      },
+      "ProfileMetadata": {
+        "title": "Prepare download eSIM profile metadata",
+        "description": "Metadata for preparing the download of an eSIM profile",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProfileInfo"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "confirmation_code_required": {
+                "type": "boolean",
+                "description": "Indicate whether the confirmation code is MANDATORY from smdpSigned2 response"
+              },
+              "access_rules": {
+                "type": "array",
+                "description": "Android's extension, AR-DO in profile metadata",
+                "items": {
+                  "$ref": "#/components/schemas/AccessRule"
+                }
+              }
+            },
+            "required": [
+              "confirmation_code_required",
+              "access_rules"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "EuiccConfiguredAddresses": {
+        "title": "eUICC Configured Addresses",
+        "description": "The configured addresses for the eUICC",
+        "type": "object",
+        "properties": {
+          "default_dp_address": {
+            "type": "string",
+            "description": "The configured default SM-DP+ address, represented as a fully qualified domain name."
+          },
+          "root_ds_address": {
+            "type": "string",
+            "description": "The configured root SM-DS address, represented as a fully qualified domain name."
+          }
+        },
+        "required": [
+          "default_dp_address",
+          "root_ds_address"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationList": {
+        "title": "List of Notification",
+        "description": "A list of notifications received by the server",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Notification"
+        }
+      },
+      "PendingNotification": {
+        "title": "Pending Notification",
+        "description": "A notification that is pending and has not yet been processed",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Notification"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "pending_notification": {
+                "type": "string",
+                "description": "The base64-encoded PendingNotification data object retrieved from the eUICC."
+              },
+              "installation_result": {
+                "$ref": "#/components/schemas/ProfileInstallationResult",
+                "description": "The result of the profile installation."
+              }
+            },
+            "required": [
+              "pending_notification",
+              "installation_result"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "RuleAuthorizationList": {
+        "title": "List of Rule Authorization Table",
+        "description": "The list of Rule Authorization Table (RAT) entries.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/RuleAuthorizationTable"
+        }
+      },
+      "LastHTTPStatus": {
+        "title": "Last HTTP Status",
+        "description": "The last HTTP status received from the provisioning server.",
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The human-readable message returned by the ES9+ server."
+          },
+          "reason_code": {
+            "type": "string",
+            "description": "The ES9+ reason code identifying why the operation failed."
+          },
+          "subject_code": {
+            "type": "string",
+            "description": "The ES9+ subject code identifying the object involved in the failure."
+          },
+          "subject_identifier": {
+            "type": "string",
+            "description": "The identifier of the subject involved in the ES9+ error, when available."
+          }
+        },
+        "required": [
+          "message",
+          "reason_code",
+          "subject_code",
+          "subject_identifier"
+        ],
+        "additionalProperties": true
+      },
+      "Certificate": {
+        "title": "Certificate",
+        "description": "The certificate information, including type and base64-encoded value.",
+        "type": "object",
+        "propertyNames": {
+          "enum": [
+            "CERT.DPauth.ECDSA",
+            "CERT.DPpb.ECDSA",
+            "CERT.EUICC.ECDSA",
+            "CERT.EUM.ECDSA"
+          ]
+        },
+        "additionalProperties": {
+          "type": "string",
+          "description": "The base64-encoded string, representing the byte-array."
+        }
+      },
+      "ParsedActivationCode": {
+        "title": "Parsed Activation Code",
+        "description": "The parsed activation code information.",
+        "type": "object",
+        "properties": {
+          "server_address": {
+            "type": "string",
+            "description": "The SM-DP+ server address."
+          },
+          "matching_id": {
+            "type": "string",
+            "description": "The Matching ID."
+          },
+          "oid": {
+            "type": "string",
+            "description": "The OID."
+          },
+          "confirmation_code_required": {
+            "type": "boolean",
+            "description": "Indicates whether a confirmation code is required for the activation code."
+          }
+        },
+        "required": [
+          "server_address"
+        ],
+        "additionalProperties": true
+      },
+      "AnswerToReset": {
+        "title": "Answer to Reset",
+        "description": "The eUICC capability information parsed from the ATR.",
+        "type": "object",
+        "properties": {
+          "euicc_related_functions": {
+            "type": "boolean",
+            "description": "Whether the ATR indicates eUICC-related functions supported."
+          },
+          "lsis": {
+            "type": "boolean",
+            "description": "Whether the ATR indicates LSIs supported."
+          }
+        },
+        "required": [
+          "euicc_related_functions",
+          "lsis"
+        ],
+        "additionalProperties": false
+      },
+      "EuiccResponse": {
+        "title": "eUICC Response",
+        "description": "The hexadecimal-encoded representation of an eUICC response.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "description": "A parsed Profile Package Interpreter response.",
+          "properties": {
+            "pe_status": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PEStatus"
+              }
+            },
+            "profile_installation_aborted": {
+              "type": "boolean",
+              "description": "Whether the eUICC aborted profile installation."
+            },
+            "status_message": {
+              "type": "string",
+              "description": "Optional additional information from the eUICC."
+            }
+          },
+          "required": [
+            "pe_status",
+            "profile_installation_aborted",
+            "status_message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "EuiccInfo2": {
+        "title": "eUICC Information (2)",
+        "description": "Additional information for the eUICC",
+        "type": "object",
+        "properties": {
+          "profile_version": {
+            "type": "string",
+            "description": "The profile version of the eUICC."
+          },
+          "svn": {
+            "type": "string",
+            "description": "The specification version number of the eUICC."
+          },
+          "euicc_firmware_version": {
+            "type": "string",
+            "description": "The firmware version of the eUICC."
+          },
+          "ext_card_resource": {
+            "type": "object",
+            "description": "Extended card resource information encoded according to ETSI TS 102 226.",
+            "properties": {
+              "installed_application": {
+                "type": "integer",
+                "description": "The number of installed applications."
+              },
+              "free_nvram": {
+                "type": "integer",
+                "description": "The installed size of free NVRAM (non-volatile storage, in bytes)."
+              },
+              "free_ram": {
+                "type": "integer",
+                "description": "The installed size of free RAM (volatile storage, in bytes)."
+              }
+            },
+            "required": [
+              "installed_application",
+              "free_nvram",
+              "free_ram"
+            ],
+            "additionalProperties": false
+          },
+          "uicc_capability": {
+            "type": "array",
+            "description": "The UICC capabilities supported by the eUICC.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contactlessSupport",
+                "usimSupport",
+                "isimSupport",
+                "csimSupport",
+                "akaMilenage",
+                "akaCave",
+                "akaTuak128",
+                "akaTuak256",
+                "rfu1",
+                "rfu2",
+                "gbaAuthenUsim",
+                "gbaAuthenISim",
+                "mbmsAuthenUsim",
+                "eapClient",
+                "javacard",
+                "multos",
+                "multipleUsimSupport",
+                "multipleIsimSupport",
+                "multipleCsimSupport",
+                "berTlvFileSupport",
+                "dfLinkSupport",
+                "catTp",
+                "getIdentity",
+                "profile-a-x25519",
+                "profile-b-p256",
+                "suciCalculatorApi"
+              ]
+            }
+          },
+          "ts102241_version": {
+            "type": "string",
+            "description": "The normative ETSI TS 102 241 version supported by the eUICC."
+          },
+          "global_platform_version": {
+            "type": "string",
+            "description": "The global platform version supported by the eUICC."
+          },
+          "rsp_capability": {
+            "type": "array",
+            "description": "The optional Remote SIM Provisioning capabilities supported by the eUICC.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "additionalProfile",
+                "crlSupport",
+                "rpmSupport",
+                "testProfileSupport",
+                "deviceInfoExtensibilitySupport"
+              ]
+            }
+          },
+          "euicc_ci_pk_id_list_for_verification": {
+            "$ref": "#/components/schemas/string[]",
+            "description": "The certificate issuer key id (SHA-1) used for verification."
+          },
+          "euicc_ci_pk_id_list_for_signing": {
+            "$ref": "#/components/schemas/string[]",
+            "description": "The certificate issuer key id (SHA-1) used for signing."
+          },
+          "euicc_category": {
+            "type": "string",
+            "enum": [
+              "basicEuicc",
+              "mediumEuicc",
+              "contactlessEuicc",
+              "other"
+            ],
+            "description": "The category of the eUICC, indicating its supported resource and feature class."
+          },
+          "forbidden_profile_policy_rules": {
+            "$ref": "#/components/schemas/ProfilePolicyRuleList",
+            "description": "The Profile Policy Rules that the eUICC forbids from being set in a Profile."
+          },
+          "protected_profile_version": {
+            "type": "string",
+            "description": "The protected profile version."
+          },
+          "sas_accreditation_number": {
+            "type": "string",
+            "description": "The SAS accreditation number."
+          },
+          "certification_data_object": {
+            "type": "object",
+            "description": "The certification data object for the eUICC.",
+            "properties": {
+              "platform_label": {
+                "type": "string",
+                "description": "The platform label for the certification data object."
+              },
+              "discovery_base_url": {
+                "type": "string",
+                "description": "The discovery base URL for the certification data object."
+              }
+            },
+            "required": [
+              "platform_label",
+              "discovery_base_url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "profile_version",
+          "svn",
+          "euicc_firmware_version",
+          "ext_card_resource",
+          "uicc_capability",
+          "ts102241_version",
+          "global_platform_version",
+          "rsp_capability",
+          "euicc_ci_pk_id_list_for_verification",
+          "euicc_ci_pk_id_list_for_signing",
+          "euicc_category",
+          "forbidden_profile_policy_rules",
+          "protected_profile_version",
+          "sas_accreditation_number",
+          "certification_data_object"
+        ],
+        "additionalProperties": false
+      },
+      "AccessRule": {
+        "type": "object",
+        "properties": {
+          "certificate_hash": {
+            "type": "string",
+            "description": "The hexadecimal-encoded signing-certificate hash of an authorized Android application."
+          },
+          "package_name": {
+            "type": "string",
+            "description": "The Android package name associated with the signing-certificate hash."
+          }
+        },
+        "required": [
+          "certificate_hash",
+          "package_name"
+        ],
+        "additionalProperties": false
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "sequence_number": {
+            "type": "number",
+            "description": "The sequence number assigned to this notification."
+          },
+          "iccid": {
+            "type": "string",
+            "description": "The ICCID of the Profile associated with the notification, when available."
+          },
+          "profile_management_operation": {
+            "type": "string",
+            "description": "The Profile management operation that generated the notification.",
+            "enum": [
+              "install",
+              "enable",
+              "disable",
+              "delete",
+              "unknown"
+            ]
+          },
+          "notification_address": {
+            "type": "string",
+            "description": "The server address to which the notification is to be delivered."
+          }
+        },
+        "required": [
+          "sequence_number",
+          "iccid",
+          "profile_management_operation",
+          "notification_address"
+        ],
+        "additionalProperties": false
+      },
+      "RuleAuthorizationTable": {
+        "type": "object",
+        "properties": {
+          "ppr_ids": {
+            "$ref": "#/components/schemas/string[]",
+            "description": "The Profile Policy Rule identifiers to which this authorization rule applies."
+          },
+          "allowed_operators": {
+            "type": "array",
+            "description": "The operators authorized to use a Profile containing the identified Profile Policy Rules.",
+            "items": {
+              "$ref": "#/components/schemas/OperatorId"
+            }
+          },
+          "ppr_flags": {
+            "$ref": "#/components/schemas/string[]",
+            "description": "The flags applying to the authorization rule; consentRequired indicates that end-user consent is required."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OperatorId": {
+        "type": "object",
+        "description": "The operator identification information.",
+        "properties": {
+          "plmn": {
+            "type": "string",
+            "description": "The PLMN value in hexadecimal-encoded format"
+          },
+          "gid1": {
+            "type": "string",
+            "description": "The GID1 value in hexadecimal-encoded format"
+          },
+          "gid2": {
+            "type": "string",
+            "description": "The GID2 value in hexadecimal-encoded format"
+          }
+        },
+        "required": [
+          "plmn",
+          "gid1",
+          "gid2"
+        ],
+        "additionalProperties": false
+      },
+      "ProfilePolicyRuleList": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "pprUpdateControl",
+            "ppr1",
+            "ppr2",
+            "ppr3"
+          ]
+        }
+      },
+      "ProfileInstallationResult": {
+        "type": "object",
+        "properties": {
+          "error_reason": {
+            "type": "string",
+            "enum": [
+              "invalid_signature",
+              "invalid_transaction_id",
+              "unsupported_crt_values",
+              "unsupported_remote_operation_type",
+              "unsupported_profile_class",
+              "scp03t_structure_error",
+              "scp03t_security_error",
+              "install_failed_due_to_iccid_already_exists_on_euicc",
+              "install_failed_due_to_insufficient_memory_for_profile",
+              "install_failed_due_to_interruption",
+              "install_failed_due_to_pe_processing_error",
+              "install_failed_due_to_data_mismatch",
+              "test_profile_install_failed_due_to_invalid_naa_key",
+              "ppr_not_allowed",
+              "install_failed_due_to_unknown_error",
+              "unknown"
+            ],
+            "description": "The error reason reported when loading the Bound Profile Package."
+          },
+          "bpp_command_id": {
+            "type": "string",
+            "enum": [
+              "initialise_secure_channel",
+              "configure_isdp",
+              "store_metadata",
+              "store_metadata2",
+              "replace_session_keys",
+              "load_profile_elements",
+              "unknown"
+            ],
+            "description": "The Bound Profile Package command during which the error occurred."
+          },
+          "isdp_aid": {
+            "type": "string",
+            "description": "The hexadecimal-encoded representation of the AID of the ISD-P created by a successful profile installation."
+          },
+          "sima_response": {
+            "type": "string",
+            "description": "The hexadecimal-encoded representation of eUICC responses returned by the Profile Package Interpreter."
+          }
+        },
+        "required": [
+          "error_reason",
+          "bpp_command_id"
+        ],
+        "additionalProperties": false
+      },
+      "PEStatus": {
+        "type": "object",
+        "description": "A status reported while processing a Profile Element.",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The numeric status code defined by the TCA specification or a public standard."
+          },
+          "status_name": {
+            "type": "string",
+            "description": "The symbolic name of the status.",
+            "enum": [
+              "ok",
+              "pe_not_supported",
+              "memory_failure",
+              "bad_values",
+              "not_enough_memory",
+              "invalid_request_format",
+              "invalid_parameter",
+              "runtime_not_supported",
+              "lib_not_supported",
+              "template_not_supported",
+              "feature_not_supported",
+              "pin_code_missing",
+              "unsupported_profile_version",
+              "unknown"
+            ]
+          },
+          "identification": {
+            "type": "integer",
+            "description": "The optional Profile Element identification number."
+          },
+          "additional_information": {
+            "type": "integer",
+            "description": "Optional additional information associated with the status."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Optional byte offset of the part of the Profile Element that generated the status."
+          }
+        },
+        "required": [
+          "status",
+          "status_name",
+          "identification",
+          "additional_information",
+          "offset"
+        ],
+        "additionalProperties": false
+      },
+      "DpProprietaryData": {
+        "type": "object",
+        "properties": {
+          "dp_oid": {
+            "type": "string",
+            "description": "The hexadecimal-encoded DER OBJECT IDENTIFIER contents for the SM-DP+ that created the Profile."
+          }
+        },
+        "required": [
+          "dp_oid"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

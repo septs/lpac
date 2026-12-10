@@ -15,6 +15,7 @@ lpac <subcommand> [subcommand] [parameters]
     profile       Manage the profile of your eUICC card
     notification  Manage notifications within your eUICC card
     driver        View libXXXXinterface info
+    rpc           Serve or discover the JSON-RPC API
   subcommand 2:
     Please refer to the detailed instructions below
 ```
@@ -405,3 +406,7 @@ or
 The APDU driver 'stdio' does not support main function
 ```
 </details>
+
+#### rpc
+
+See [JSON-RPC integration](RPC-INTEGRATION.md) for instructions on `lpac rpc serve` and `lpac rpc discover`.

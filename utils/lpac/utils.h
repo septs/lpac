@@ -1,5 +1,7 @@
 #pragma once
 
+#include "euicc/es10b_ex.h"
+
 #include <cjson/cJSON.h>
 #include <euicc/es10b.h>
 #include <euicc/es10c.h>
@@ -42,6 +44,9 @@ DEFINE_TRIVIAL_CLEANUP_FUNC(struct es10b_rat *, es10b_rat_list_free_all);
 
 DEFINE_TRIVIAL_CLEANUP_FUNC(struct es10c_profile_info_list *, es10c_profile_info_list_free_all);
 #define _cleanup_es10c_profile_info_list_ _cleanup_(es10c_profile_info_list_free_allp)
+
+DEFINE_TRIVIAL_CLEANUP_FUNC(struct es10b_sima_response *, es10b_ex_sima_response_free_all);
+#define _cleanup_es10b_sima_response_ _cleanup_(es10b_ex_sima_response_free_allp)
 
 DEFINE_TRIVIAL_CLEANUP_FUNC(char **, es11_smdp_list_free_all);
 #define _cleanup_es11_smdp_list_ _cleanup_(es11_smdp_list_free_allp)

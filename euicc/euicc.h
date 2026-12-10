@@ -11,7 +11,7 @@
 #endif
 
 struct euicc_ctx {
-    const uint8_t *aid;
+    uint8_t aid[16];
     uint8_t aid_len;
     uint8_t es10x_mss;
     struct {
@@ -54,4 +54,6 @@ struct euicc_ctx {
 
 int euicc_init(struct euicc_ctx *ctx);
 void euicc_fini(struct euicc_ctx *ctx);
+void euicc_apdu_cleanup(struct euicc_ctx *ctx);
 void euicc_http_cleanup(struct euicc_ctx *ctx);
+int euicc_set_isd_r_applet_id(struct euicc_ctx *ctx, const uint8_t *aid, uint8_t aid_len);
