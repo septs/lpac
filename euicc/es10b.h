@@ -139,19 +139,31 @@ int es10b_cancel_session_r(struct euicc_ctx *ctx, char **b64_CancelSessionRespon
 void es10b_prepare_download_param_free(struct es10b_prepare_download_param *param);
 void es10b_authenticate_server_param_free(struct es10b_authenticate_server_param *param);
 
+LPAC_EUICC_API
 int es10b_prepare_download(struct euicc_ctx *ctx, const char *confirmationCode);
+LPAC_EUICC_API
 int es10b_load_bound_profile_package(struct euicc_ctx *ctx, struct es10b_load_bound_profile_package_result *result);
+LPAC_EUICC_API
 int es10b_get_euicc_challenge_and_info(struct euicc_ctx *ctx);
+LPAC_EUICC_API
 int es10b_authenticate_server(struct euicc_ctx *ctx, const char *matchingId, const char *imei);
+LPAC_EUICC_API
 int es10b_cancel_session(struct euicc_ctx *ctx, enum es10b_cancel_session_reason reason);
 
+LPAC_EUICC_API
 int es10b_list_notification(struct euicc_ctx *ctx, struct es10b_notification_metadata_list **notificationMetadataList);
+LPAC_EUICC_API
 int es10b_retrieve_notifications_list(struct euicc_ctx *ctx, struct es10b_pending_notification *PendingNotification,
                                       unsigned long seqNumber);
+LPAC_EUICC_API
 int es10b_remove_notification_from_list(struct euicc_ctx *ctx, unsigned long seqNumber);
 
+LPAC_EUICC_API
 void es10b_notification_metadata_list_free_all(struct es10b_notification_metadata_list *notificationMetadataList);
+LPAC_EUICC_API
 void es10b_pending_notification_free(struct es10b_pending_notification *PendingNotification);
 
+LPAC_EUICC_API
 int es10b_get_rat(struct euicc_ctx *ctx, struct es10b_rat **ratList);
+LPAC_EUICC_API
 void es10b_rat_list_free_all(struct es10b_rat *ratList);

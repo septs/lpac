@@ -46,6 +46,7 @@ target_sources(
 
 # Only useful on Windows, and will lead to invalid arguments on ld.gold.
 if(WIN32)
+    target_compile_definitions(euicc-driver-loader PRIVATE LPAC_DRIVER_LOADER_BUILD INTERFACE LPAC_DRIVER_LOADER_DLL)
     target_link_options(euicc-driver-loader PRIVATE "LINKER:--export-all-symbols")
 endif()
 

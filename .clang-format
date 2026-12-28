@@ -8,6 +8,8 @@ Language: C
 AlignEscapedNewlines: Left
 BreakBeforeBinaryOperators: NonAssignment
 IndentPPDirectives: AfterHash
+AttributeMacros: [ LPAC_EUICC_API, LPAC_DRIVER_LOADER_API, LPAC_UTILS_API ]
+BreakAfterAttributes: Always
 ---
 Language: Cpp
 AlignEscapedNewlines: Left

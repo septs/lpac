@@ -59,26 +59,41 @@ static inline void freep(void *p) { free(*(void **)p); }
         long: getenv_long_or_default,          \
         char *: getenv_str_or_default)(name, default_value)
 
+#if defined(_WIN32) && !defined(LPAC_UTILS_BUILD)
+#    define LPAC_UTILS_API __declspec(dllimport)
+#else
+#    define LPAC_UTILS_API
+#endif
+
+LPAC_UTILS_API
 const char *getenv_str_or_default(const char *name, const char *default_value);
 
+LPAC_UTILS_API
 bool getenv_bool_or_default(const char *name, bool default_value);
 
+LPAC_UTILS_API
 int getenv_int_or_default(const char *name, int default_value);
 
+LPAC_UTILS_API
 long getenv_long_or_default(const char *name, long default_value);
 
+LPAC_UTILS_API
 void set_deprecated_env_name(const char *name, const char *deprecated_name);
 
+LPAC_UTILS_API
 int str_to_bool(const char *value);
 
+LPAC_UTILS_API
 bool json_print(char *type, cJSON *jpayload);
 
+LPAC_UTILS_API
 bool ends_with(const char *restrict str, const char *restrict suffix);
 
 char *remove_suffix(char *restrict str, const char *restrict suffix);
 
 char **merge_array_of_str(char *left[], char *right[]);
 
+LPAC_UTILS_API
 char *path_concat(const char *restrict a, const char *restrict b);
 
 struct timespec get_current_clock(clockid_t clock_id);

@@ -1,5 +1,11 @@
 #pragma once
 
+#if defined(_WIN32) && defined(LPAC_EUICC_DLL) && !defined(LPAC_EUICC_BUILD)
+#    define LPAC_EUICC_API __declspec(dllimport)
+#else
+#    define LPAC_EUICC_API
+#endif
+
 #include "es10b.h"
 #include "interface.h"
 
@@ -52,6 +58,9 @@ struct euicc_ctx {
     void *userdata;
 };
 
+LPAC_EUICC_API
 int euicc_init(struct euicc_ctx *ctx);
+LPAC_EUICC_API
 void euicc_fini(struct euicc_ctx *ctx);
+LPAC_EUICC_API
 void euicc_http_cleanup(struct euicc_ctx *ctx);

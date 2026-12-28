@@ -32,5 +32,7 @@ struct es8p_metadata_access_rule {
     struct es8p_metadata_access_rule *next;
 };
 
+LPAC_EUICC_API
 int es8p_metadata_parse(struct es8p_metadata **metadata, const char *b64_Metadata);
+LPAC_EUICC_API
 void es8p_metadata_free(struct es8p_metadata **stru_metadata);

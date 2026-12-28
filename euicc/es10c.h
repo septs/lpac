@@ -51,12 +51,20 @@ struct es10c_profile_info_list {
     struct es10c_profile_info_list *next;
 };
 
+LPAC_EUICC_API
 int es10c_get_profiles_info(struct euicc_ctx *ctx, struct es10c_profile_info_list **profileInfoList);
+LPAC_EUICC_API
 int es10c_enable_profile(struct euicc_ctx *ctx, const char *id, uint8_t refreshFlag);
+LPAC_EUICC_API
 int es10c_disable_profile(struct euicc_ctx *ctx, const char *id, uint8_t refreshFlag);
+LPAC_EUICC_API
 int es10c_delete_profile(struct euicc_ctx *ctx, const char *id);
+LPAC_EUICC_API
 int es10c_euicc_memory_reset(struct euicc_ctx *ctx);
+LPAC_EUICC_API
 int es10c_get_eid(struct euicc_ctx *ctx, char **eidValue);
+LPAC_EUICC_API
 int es10c_set_nickname(struct euicc_ctx *ctx, const char *iccid, const char *profileNickname);
 
+LPAC_EUICC_API
 void es10c_profile_info_list_free_all(struct es10c_profile_info_list *profileInfoList);

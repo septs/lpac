@@ -71,6 +71,8 @@ set_target_properties(euicc PROPERTIES
 if(LPAC_DYNAMIC_LIBEUICC)
     # Only useful on Windows, and will lead to invalid arguments on ld.gold.
     if(WIN32)
+        target_compile_definitions(euicc PRIVATE LPAC_EUICC_BUILD)
+        target_compile_definitions(euicc INTERFACE LPAC_EUICC_DLL)
         target_link_options(euicc PRIVATE "LINKER:--export-all-symbols")
     endif()
     if (NOT STANDALONE_MODE)

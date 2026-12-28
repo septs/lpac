@@ -194,6 +194,9 @@ static int _init_libcurl(void) {
 #ifdef _WIN32
     if (!(libcurl_interface_dlhandle = dlopen("libcurl.dll", RTLD_LAZY))) {
         fprintf(stderr, "libcurl init err: %s\n", dlerror());
+        fprintf(stderr, "The curl HTTP driver is unavailable because 'libcurl.dll' is missing. "
+                        "Download a compatible Windows build of libcurl from <https://curl.se/windows/> and make sure "
+                        "the DLL is available to the application.\n");
         return -1;
     }
 

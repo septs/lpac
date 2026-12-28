@@ -6,6 +6,9 @@ int euicc_hexutil_bin2hex(char *restrict output, uint32_t output_len, const uint
 
 int euicc_hexutil_hex2bin(uint8_t *restrict output, uint32_t output_len, const char *restrict input);
 
+#if defined(_WIN32) && defined(LPAC_EUICC_DLL) && !defined(LPAC_EUICC_BUILD)
+__declspec(dllimport)
+#endif
 int euicc_hexutil_hex2bin_r(uint8_t *restrict output, uint32_t output_len, const char *restrict input,
                             uint32_t input_len);
 
