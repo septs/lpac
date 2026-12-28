@@ -19,6 +19,7 @@
       "name": "mingw",
       "hidden": true,
       "inherits": "standalone",
+      "toolchainFile": "${sourceDir}/cmake/linux-mingw.cmake",
       "cacheVariables": {
         "BUILD_TESTING": "OFF"
       }
@@ -55,31 +56,25 @@
       }
     },
     {
+      "name": "lpac-windows-i686-mingw",
+      "inherits": "mingw",
+      "cacheVariables": {
+        "TOOLCHAIN_PREFIX": "i686-w64-mingw32"
+      }
+    },
+    {
       "name": "lpac-windows-x86_64-mingw",
       "inherits": "mingw",
-      "architecture": {
-        "value": "x64",
-        "strategy": "external"
-      },
-      "toolchainFile": "${sourceDir}/cmake/linux-mingw64.cmake"
+      "cacheVariables": {
+        "TOOLCHAIN_PREFIX": "x86_64-w64-mingw32"
+      }
     },
     {
       "name": "lpac-windows-arm64-mingw",
       "inherits": "mingw",
-      "architecture": {
-        "value": "arm64",
-        "strategy": "external"
-      },
-      "toolchainFile": "${sourceDir}/cmake/linux-mingw64-woa.cmake"
-    },
-    {
-      "name": "lpac-windows-arm64-zig",
-      "inherits": "standalone",
-      "architecture": {
-        "value": "arm64",
-        "strategy": "external"
-      },
-      "toolchainFile": "${sourceDir}/cmake/aarch64-windows-zig.cmake"
+      "cacheVariables": {
+        "TOOLCHAIN_PREFIX": "aarch64-w64-mingw32"
+      }
     }
   ]
 }
